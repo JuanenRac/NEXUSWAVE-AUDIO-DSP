@@ -6,9 +6,10 @@
   "repository": "NEXUSWAVE-AUDIO-DSP",
   "modules": [
     "Level meter",
-    "MPX composite",
-    "RDS checkword",
-    "Reference model"
+    "Pre-emphasis and audio low-pass",
+    "Stereo MPX generator",
+    "RDS groups and modulator",
+    "Reference model and analyser"
   ],
   "outputs": [
     "MPX baseband samples"
