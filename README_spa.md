@@ -39,7 +39,7 @@ El procesado de señal que comparten los nodos, separado de la integración de c
 
 | Área | Estado | Qué significa aquí |
 |---|---|---|
-| Software | 🟠 | Prototipo: MPX estéreo con piloto y RDS básico. Faltan la conversión de frecuencia de muestreo, el limitador de picos y el RDS completo. |
+| Software | 🟠 | Prototipo: MPX estéreo con piloto y RDS básico, desde fuentes a 44,1, 48 kHz o la frecuencia del compuesto. Faltan el limitador de picos y el RDS completo. |
 | Pruebas | 🟠 | Pruebas unitarias y medidas automáticas con señales sintéticas; sin receptor ni instrumento ajeno. |
 | Hardware | 🔴 | Nada ha funcionado en hardware real. |
 | Documentación | 🟠 | Ocho README y notas sobre la cadena, los niveles, las interfaces y las medidas simuladas. |
@@ -49,6 +49,8 @@ El procesado de señal que comparten los nodos, separado de la integración de c
 - Núcleo C++17 portable sin dependencias de plataforma
 - MPX estéreo con piloto de 19 kHz y RDS básico (grupos 0A y 2A), con una interfaz para la fuente de audio
 - Analizador en Python que mide piloto y separación y vuelve a leer el RDS
+- Conversión de fuentes de 44,1 y 48 kHz a la frecuencia del compuesto
+- PS y RadioText con toda la tabla básica de caracteres RDS, con acentos y ñ
 
 ## Arquitectura
 

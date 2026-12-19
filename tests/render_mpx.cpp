@@ -3,7 +3,9 @@
 //
 // render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]
+//            [--ps-hex HEX] [--rt-hex HEX]
 //
+// TEXT is UTF-8. --ps-hex and --rt-hex give the bytes of that UTF-8 in hexadecimal, for systems whose command line is not.
 // --source-rate runs the tones at 44100 or 48000 Hz and converts them; --converted writes the left channel as it leaves the
 // converter instead of the composite, to measure the conversion on its own.
 
@@ -45,6 +47,14 @@ private:
     double right_;
     unsigned long long at_ = 0;
 };
+
+std::string from_hex(const std::string& hex) {
+    std::string bytes;
+    for (std::size_t at = 0; at + 1 < hex.size(); at += 2) {
+        bytes += static_cast<char>(std::strtoul(hex.substr(at, 2).c_str(), nullptr, 16));
+    }
+    return bytes;
+}
 
 }  // namespace
 
@@ -102,6 +112,10 @@ int main(int argc, char** argv) {
             ps = value;
         } else if (name == "--rt") {
             text = value;
+        } else if (name == "--ps-hex") {
+            ps = from_hex(value);
+        } else if (name == "--rt-hex") {
+            text = from_hex(value);
         } else {
             std::fprintf(stderr, "render_mpx: unknown option %s\n", name.c_str());
             return 2;
@@ -110,9 +124,13 @@ int main(int argc, char** argv) {
     }
 
     MpxGenerator generator;
-    if (!generator.configure(config) || !generator.rds().set_identity(identity) || !generator.rds().set_ps(ps) ||
-        !generator.rds().set_radiotext(text) || seconds <= 0.0 || seconds > 60.0) {
+    if (!generator.configure(config) || !generator.rds().set_identity(identity) || seconds <= 0.0 || seconds > 60.0) {
         std::fprintf(stderr, "render_mpx: invalid settings\n");
+        return 2;
+    }
+    RdsTextError error;
+    if (!generator.rds().set_ps(ps, &error) || !generator.rds().set_radiotext(text, &error)) {
+        std::fprintf(stderr, "render_mpx: %s\n", rds_text_error_message(error).c_str());
         return 2;
     }
     Tones tones(source_rate != 0 ? source_rate : config.sample_rate, left_hz, left, right_hz, right);

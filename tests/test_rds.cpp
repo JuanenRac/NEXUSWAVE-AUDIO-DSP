@@ -9,10 +9,107 @@
 
 using namespace nexuswave::dsp;
 
+static std::string utf8(char32_t character) {
+    std::string bytes;
+    if (character < 0x80) {
+        bytes += static_cast<char>(character);
+    } else if (character < 0x800) {
+        bytes += static_cast<char>(0xC0 | (character >> 6));
+        bytes += static_cast<char>(0x80 | (character & 0x3F));
+    } else {
+        bytes += static_cast<char>(0xE0 | (character >> 12));
+        bytes += static_cast<char>(0x80 | ((character >> 6) & 0x3F));
+        bytes += static_cast<char>(0x80 | (character & 0x3F));
+    }
+    return bytes;
+}
+
+static void test_character_table() {
+    int characters = 0;
+    for (unsigned code = 0; code <= 0xFF; ++code) {
+        const char32_t character = rds_character(static_cast<std::uint8_t>(code));
+        if (character == 0) {
+            CHECK(code < 0x20 || code == 0x7F || code == 0xFF);
+            continue;
+        }
+        ++characters;
+        std::string codes;
+        CHECK(rds_encode_text(utf8(character), 1, codes).ok());
+        CHECK(codes.size() == 1 && static_cast<unsigned char>(codes[0]) == code);
+    }
+    CHECK(characters == 222);
+    // Positions read in the code table of the standard: column times 16 plus row.
+    const struct {
+        char32_t character;
+        unsigned code;
+    } expected[] = {{U'A', 0x41},    {U'z', 0x7A},    {0x00E1, 0x80}, {0x00D1, 0x8A}, {0x00C7, 0x8B}, {0x00DF, 0x8D},
+                    {0x03B2, 0x8D},  {0x00A1, 0x8E},  {0x00FC, 0x99}, {0x00F1, 0x9A}, {0x00E7, 0x9B}, {0x00AA, 0xA0},
+                    {0x20AC, 0xA9},  {0x0024, 0xAB},  {0x00BA, 0xB0}, {0x00BF, 0xB9}, {0x00B0, 0xBB}, {0x00C1, 0xC0},
+                    {0x00DC, 0xD9},  {0x00E3, 0xF0},  {0x00F5, 0xF6}, {0x0167, 0xFE}, {0x00A4, 0x24}};
+    for (const auto& entry : expected) {
+        std::uint8_t code = 0;
+        CHECK(rds_code_of(entry.character, code));
+        CHECK(code == entry.code);
+    }
+}
+
+static void test_refused_characters() {
+    for (const char32_t character : {0x00U, 0x0AU, 0x0DU, 0x1FU, 0x5EU, 0x60U, 0x7EU, 0x7FU, 0xA0U, 0x0303U, 0x0410U, 0xFFFDU}) {
+        std::uint8_t code = 7;
+        CHECK(!rds_code_of(character, code));
+        CHECK(code == 7);
+    }
+    std::string codes = "kept";
+    // An n followed by a combining tilde is not the composed letter.
+    RdsTextError error = rds_encode_text("Ma\x6E\xCC\x83\x61", 8, codes);
+    CHECK(error.problem == RdsTextProblem::not_in_table);
+    CHECK(error.position == 3 && error.character == 0x0303);
+    CHECK(rds_text_error_message(error) == "character 4 (U+0303) is not in the RDS character table");
+    error = rds_encode_text("\xF0\x9F\x8E\xB5", 8, codes);
+    CHECK(error.problem == RdsTextProblem::not_in_table && error.character == 0x1F3B5);
+    // Latin-1 byte, cut sequence, overlong, surrogate, past the last code point and a lone continuation.
+    for (const char* bytes : {"a\xF1o", "a\xC3", "a\xC0\xAF", "a\xE0\x80\xAF", "a\xED\xA0\x80", "a\xF4\x90\x80\x80", "a\x80"}) {
+        error = rds_encode_text(bytes, 8, codes);
+        CHECK(error.problem == RdsTextProblem::not_utf8 && error.position == 1);
+    }
+    CHECK(rds_text_error_message(error) == "character 2 is not valid UTF-8");
+    error = rds_encode_text("123456789", 8, codes);
+    CHECK(error.problem == RdsTextProblem::too_long);
+    CHECK(rds_text_error_message(error) == "the text is longer than 8 characters");
+    CHECK(codes == "kept");
+    CHECK(rds_text_error_message(RdsTextError{}).empty());
+}
+
+static void test_accented_programme_data() {
+    RdsEncoder encoder;
+    RdsTextError error;
+    // Eight characters and sixteen bytes: the limit counts characters.
+    std::string eight;
+    for (int i = 0; i < 8; ++i) {
+        eight += "\xC3\xB1";
+    }
+    CHECK(encoder.set_ps(eight, &error) && error.ok());
+    CHECK(!encoder.set_ps(eight + "a", &error) && error.problem == RdsTextProblem::too_long);
+    CHECK(!encoder.set_ps("a^b", &error) && error.character == '^');
+    const RdsGroup name = encoder.next_group();
+    CHECK(name[3] == 0x9A9A);  // the refused names changed nothing
+    CHECK(encoder.set_radiotext("\xC2\xBF" "A\xC3\xB1o?", &error));
+    // After the name it is the turn of the text.
+    const RdsGroup text = encoder.next_group();
+    CHECK(text[2] == 0xB941 && text[3] == 0x9A6F);
+    std::string full;
+    for (int i = 0; i < 64; ++i) {
+        full += "\xC3\xA9";
+    }
+    CHECK(encoder.set_radiotext(full));
+    CHECK(!encoder.set_radiotext(full + "e", &error) && error.problem == RdsTextProblem::too_long);
+}
+
 static void test_text_validation() {
     CHECK(rds_text_is_valid("NEXUS 1!"));
-    CHECK(!rds_text_is_valid("ca\xC3\xB1\x61"));
-    CHECK(!rds_text_is_valid("a$b"));
+    CHECK(rds_text_is_valid("ca\xC3\xB1\x61"));
+    CHECK(rds_text_is_valid("a$b"));
+    CHECK(!rds_text_is_valid("a~b"));
     CHECK(!rds_text_is_valid("line\n"));
     RdsEncoder encoder;
     CHECK(!encoder.set_ps("NINE CHAR"));
@@ -121,6 +218,9 @@ static void test_modulator_never_goes_beyond_full_scale() {
 
 int main() {
     test_text_validation();
+    test_character_table();
+    test_refused_characters();
+    test_accented_programme_data();
     test_ps_groups();
     test_radiotext_groups_alternate_with_ps();
     test_group_bits();

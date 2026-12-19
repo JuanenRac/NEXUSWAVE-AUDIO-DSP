@@ -39,7 +39,7 @@ Le traitement du signal partagé par les nœuds, séparé de l'intégration des 
 
 | Domaine | État | Signification |
 |---|---|---|
-| Logiciel | 🟠 | Prototype : MPX stéréo avec pilote et RDS de base. Pas encore de conversion de fréquence, de limiteur de crêtes ni de RDS complet. |
+| Logiciel | 🟠 | Prototype : MPX stéréo avec pilote et RDS de base, à partir de sources à 44,1, 48 kHz ou à la fréquence du composite. Pas encore de limiteur de crêtes ni de RDS complet. |
 | Tests | 🟠 | Tests unitaires et mesures automatiques sur des signaux synthétiques ; aucun récepteur ni instrument tiers. |
 | Matériel | 🔴 | Rien n'a tourné sur du matériel réel. |
 | Documentation | 🟠 | Huit README et des notes sur la chaîne, les niveaux, les interfaces et les mesures simulées. |
@@ -49,6 +49,8 @@ Le traitement du signal partagé par les nœuds, séparé de l'intégration des 
 - Cœur C++17 portable sans dépendances de plateforme
 - MPX stéréo avec pilote 19 kHz et RDS de base (groupes 0A et 2A), avec une interface pour la source audio
 - Analyseur Python qui mesure le pilote et la séparation et relit le RDS
+- Conversion des sources à 44,1 et 48 kHz à la fréquence du composite
+- PS et RadioText avec tout le jeu de caractères de base du RDS, lettres accentuées et ñ compris
 
 ## Architecture
 

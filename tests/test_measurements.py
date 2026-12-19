@@ -201,6 +201,38 @@ class RdsTest(MeasurementCase):
         self.check(*self.decode("--in-phase", quadrature=False))
 
 
+class RdsCharacterTest(MeasurementCase):
+    def decode(self, name, text):
+        samples = self.render("--pi", "E123", "--ps-hex", name.encode("utf-8").hex(), "--rt-hex", text.encode("utf-8").hex(),
+                              seconds=3.4)
+        _, phase, _ = analyzer.pilot(samples, self.rate, SETTLE)
+        groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, phase, True))
+        self.assertEqual(bad, 0)
+        return analyzer.rds_programme(groups)
+
+    def test_accented_texts_read_back(self):
+        programme = self.decode("Se\u00f1al \u00d1", "\u00bfQu\u00e9 tal? A\u00f1o, canci\u00f3n, \u00fcber, fa\u00e7ade: 5 \u20ac y 3 $")
+        self.assertEqual(programme["ps"], "Se\u00f1al \u00d1 ")
+        self.assertEqual(programme["radiotext"], "\u00bfQu\u00e9 tal? A\u00f1o, canci\u00f3n, \u00fcber, fa\u00e7ade: 5 \u20ac y 3 $")
+
+    def test_every_character_of_the_table_reads_back(self):
+        table = analyzer.G0.replace("\ufffd", "")
+        self.assertEqual(len(table), 222)
+        self.assertEqual(len(set(table)), 222)
+        for start in range(0, len(table), 64):
+            text = table[start:start + 64]
+            programme = self.decode(text[:8], text)
+            # The text and the name go through different groups.
+            self.assertEqual(programme["ps"], text[:8].ljust(8))
+            self.assertEqual(programme["radiotext"], text)
+        report("rds_characters_read_back", len(table), "characters")
+
+    def test_a_character_outside_the_table_is_refused(self):
+        with self.assertRaises(subprocess.CalledProcessError) as refused:
+            self.render("--ps-hex", "a^b".encode("utf-8").hex())
+        self.assertIn("character 2 (U+005E) is not in the RDS character table", refused.exception.stderr)
+
+
 class OtherRateTest(MeasurementCase):
     rate = 228000
 

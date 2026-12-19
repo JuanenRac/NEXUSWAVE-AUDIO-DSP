@@ -9,6 +9,7 @@
 #include <string>
 
 #include "rds_block.hpp"
+#include "rds_charset.hpp"
 
 namespace nexuswave::dsp {
 
@@ -21,15 +22,10 @@ using RdsGroup = std::array<std::uint16_t, 4>;
 // The bits of a group in transmission order, one bit per element.
 using RdsBits = std::array<std::uint8_t, kRdsBitsPerGroup>;
 
-// The part of ASCII that means the same in the basic RDS character set. Anything else is refused, never replaced.
+// True when every character of the UTF-8 text is in the basic RDS character set.
 inline bool rds_text_is_valid(const std::string& text) {
-    for (const char character : text) {
-        const unsigned char code = static_cast<unsigned char>(character);
-        if (code < 0x20 || code > 0x7D || code == 0x24 || code == 0x5E || code == 0x60) {
-            return false;
-        }
-    }
-    return true;
+    std::string codes;
+    return rds_encode_text(text, text.size(), codes).ok();
 }
 
 // Appends the check word of each block and lays the 104 bits out, most significant first. No group built here is of version B.
@@ -70,21 +66,33 @@ public:
     // Set by the generator, so that the decoder information says what is really on air.
     void set_stereo(bool stereo) { stereo_ = stereo; }
 
-    // Up to 8 characters, padded with spaces. Returns false, and keeps the previous name, when the text is not valid.
-    bool set_ps(const std::string& name) {
-        if (name.size() > kRdsPsLength || !rds_text_is_valid(name)) {
+    // UTF-8, up to 8 characters, padded with spaces. Returns false, and keeps the previous name, when the text is not valid;
+    // error then says why.
+    bool set_ps(const std::string& name, RdsTextError* error = nullptr) {
+        std::string codes;
+        const RdsTextError found = rds_encode_text(name, kRdsPsLength, codes);
+        if (error != nullptr) {
+            *error = found;
+        }
+        if (!found.ok()) {
             return false;
         }
         for (std::size_t i = 0; i < kRdsPsLength; ++i) {
-            ps_[i] = i < name.size() ? name[i] : ' ';
+            ps_[i] = i < codes.size() ? codes[i] : ' ';
         }
         ps_segment_ = 0;
         return true;
     }
 
-    // Up to 64 characters; an empty text stops the 2A groups. A different text flips the A/B flag of the receivers.
-    bool set_radiotext(const std::string& text) {
-        if (text.size() > kRdsRadioTextLength || !rds_text_is_valid(text)) {
+    // UTF-8, up to 64 characters; an empty text stops the 2A groups. A different text flips the A/B flag of the receivers.
+    // A refused text keeps the previous one, and error says why.
+    bool set_radiotext(const std::string& value, RdsTextError* error = nullptr) {
+        std::string text;
+        const RdsTextError found = rds_encode_text(value, kRdsRadioTextLength, text);
+        if (error != nullptr) {
+            *error = found;
+        }
+        if (!found.ok()) {
             return false;
         }
         if (text == radiotext_) {

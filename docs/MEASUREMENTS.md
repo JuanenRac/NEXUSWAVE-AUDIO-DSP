@@ -15,6 +15,7 @@ Method: `tests/render_mpx.cpp` writes the composite of synthetic tones; `referen
 | Audio attenuation at 18 kHz | 21 dB |
 | Audio attenuation at 19 kHz | 72 dB |
 | RDS read back by the analyser, 2.6 s | 29 groups, 0 with errors |
+| Characters of the RDS table sent in PS or RadioText and read back | 222 of 222 |
 | Full scale at 15 kHz and 400 Hz, 50 microseconds: peak before the limit | 119 % of 75 kHz |
 | Same signal: samples limited | 15 % |
 | Same signal: pilot level | 9.07 % |
@@ -46,6 +47,6 @@ The C++ test (`tests/test_rate.cpp`) compares the converted sine with the ideal 
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.
-- The RDS analyser reads only what the generator writes (groups 0A and 2A). Nobody else has decoded this signal yet.
+- The RDS analyser reads only what the generator writes (groups 0A and 2A). Nobody else has decoded this signal yet, and no receiver has shown these characters.
 - Spurious products, noise and distortion over the whole band have not been measured, only at chosen frequencies.
 - Occupied bandwidth and multiplex power limits of any regulation have not been checked.

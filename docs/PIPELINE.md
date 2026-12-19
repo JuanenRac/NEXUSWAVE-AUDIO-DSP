@@ -33,13 +33,13 @@ It converts between the nominal rates. A source whose clock runs apart from the 
 - Groups 0A (programme name, no alternative frequencies) and 2A (RadioText), in turn when there is a text.
 - Programme identification, programme type, traffic flags, music/speech and the stereo bit.
 - Check words, differential coding and shaped biphase symbols at 1187.5 bit/s.
-- Text is limited to the part of ASCII that means the same in the basic RDS character set. Anything else is refused.
+- Texts use the whole basic character set of the standard (`core/rds_charset.hpp`), with accented letters and ñ. A character that is not in it is refused, never replaced.
 
 ## Not written yet
 
 - Other source rates, such as 32 or 96 kHz, and following a source clock that drifts from the output clock.
 - A look-ahead peak limiter or any other dynamic processing. The two limits above are plain clipping and add distortion and out-of-band products.
 - Composite output filter and everything analogue.
-- The rest of RDS: clock time, alternative frequencies, ECC, traffic announcements from data, the extended character set, more profiles.
+- The rest of RDS: clock time, alternative frequencies, ECC, traffic announcements from data, the other code tables and enhanced RadioText, more profiles.
 
 No conformity with any standard is claimed: the figures come from a simulation on a PC.
