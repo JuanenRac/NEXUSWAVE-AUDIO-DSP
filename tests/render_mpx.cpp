@@ -1,8 +1,13 @@
 // NEXUSWAVE-AUDIO-DSP - writes the composite of synthetic tones to a file of 32-bit floats, for the measurements.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 //
-// render_mpx OUTPUT [--rate HZ] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
+// render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]
+//            [--ps-hex HEX] [--rt-hex HEX]
+//
+// TEXT is UTF-8. --ps-hex and --rt-hex give the bytes of that UTF-8 in hexadecimal, for systems whose command line is not.
+// --source-rate runs the tones at 44100 or 48000 Hz and converts them; --converted writes the left channel as it leaves the
+// converter instead of the composite, to measure the conversion on its own.
 
 #include <cmath>
 #include <cstdio>
@@ -11,6 +16,7 @@
 #include <vector>
 
 #include "../core/mpx_generator.hpp"
+#include "../core/rate_converter.hpp"
 
 using namespace nexuswave::dsp;
 
@@ -42,6 +48,14 @@ private:
     unsigned long long at_ = 0;
 };
 
+std::string from_hex(const std::string& hex) {
+    std::string bytes;
+    for (std::size_t at = 0; at + 1 < hex.size(); at += 2) {
+        bytes += static_cast<char>(std::strtoul(hex.substr(at, 2).c_str(), nullptr, 16));
+    }
+    return bytes;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -58,9 +72,11 @@ int main(int argc, char** argv) {
     double left = 0.0;
     double right_hz = 1000.0;
     double right = 0.0;
+    std::uint32_t source_rate = 0;
+    bool converted_only = false;
     for (int i = 2; i < argc; ++i) {
         const std::string name = argv[i];
-        const int needed = name == "--left" || name == "--right" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" ? 0 : 1;
+        const int needed = name == "--left" || name == "--right" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" || name == "--converted" ? 0 : 1;
         if (i + needed >= argc) {
             std::fprintf(stderr, "render_mpx: %s needs a value\n", name.c_str());
             return 2;
@@ -68,6 +84,10 @@ int main(int argc, char** argv) {
         const char* value = needed > 0 ? argv[i + 1] : "";
         if (name == "--rate") {
             config.sample_rate = static_cast<std::uint32_t>(std::strtoul(value, nullptr, 10));
+        } else if (name == "--source-rate") {
+            source_rate = static_cast<std::uint32_t>(std::strtoul(value, nullptr, 10));
+        } else if (name == "--converted") {
+            converted_only = true;
         } else if (name == "--seconds") {
             seconds = std::atof(value);
         } else if (name == "--left") {
@@ -92,6 +112,10 @@ int main(int argc, char** argv) {
             ps = value;
         } else if (name == "--rt") {
             text = value;
+        } else if (name == "--ps-hex") {
+            ps = from_hex(value);
+        } else if (name == "--rt-hex") {
+            text = from_hex(value);
         } else {
             std::fprintf(stderr, "render_mpx: unknown option %s\n", name.c_str());
             return 2;
@@ -100,14 +124,31 @@ int main(int argc, char** argv) {
     }
 
     MpxGenerator generator;
-    if (!generator.configure(config) || !generator.rds().set_identity(identity) || !generator.rds().set_ps(ps) ||
-        !generator.rds().set_radiotext(text) || seconds <= 0.0 || seconds > 60.0) {
+    if (!generator.configure(config) || !generator.rds().set_identity(identity) || seconds <= 0.0 || seconds > 60.0) {
         std::fprintf(stderr, "render_mpx: invalid settings\n");
         return 2;
     }
-    Tones tones(config.sample_rate, left_hz, left, right_hz, right);
+    RdsTextError error;
+    if (!generator.rds().set_ps(ps, &error) || !generator.rds().set_radiotext(text, &error)) {
+        std::fprintf(stderr, "render_mpx: %s\n", rds_text_error_message(error).c_str());
+        return 2;
+    }
+    Tones tones(source_rate != 0 ? source_rate : config.sample_rate, left_hz, left, right_hz, right);
+    RateConvertingSource source(tones, config.sample_rate);
+    if (!source.valid()) {
+        std::fprintf(stderr, "render_mpx: unsupported source rate\n");
+        return 2;
+    }
     std::vector<float> composite(static_cast<std::size_t>(seconds * config.sample_rate));
-    if (!generator.render(tones, composite.data(), composite.size())) {
+    if (converted_only) {
+        std::vector<StereoFrame> frames(composite.size());
+        if (source.read(frames.data(), frames.size()) != frames.size()) {
+            return 1;
+        }
+        for (std::size_t i = 0; i < frames.size(); ++i) {
+            composite[i] = frames[i].left;
+        }
+    } else if (!generator.render(source, composite.data(), composite.size())) {
         return 1;
     }
     std::FILE* file = std::fopen(argv[1], "wb");

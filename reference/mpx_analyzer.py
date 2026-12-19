@@ -18,6 +18,29 @@ PILOT_HZ = 19000.0
 BIT_PILOT_CYCLES = 16
 BIT_RATE = PILOT_HZ / BIT_PILOT_CYCLES
 OFFSETS = {"A": 0x0FC, "B": 0x198, "C": 0x168, "C'": 0x350, "D": 0x1B4}
+# Basic RDS character set (IEC 62106, code table E.1) from code 0x20, sixteen codes to a line. Written here on its own, so that
+# it checks the table of the generator.
+G0 = (
+    " !\"#\u00a4%&'()*+,-./"
+    "0123456789:;<=>?"
+    "@ABCDEFGHIJKLMNO"
+    "PQRSTUVWXYZ[\\]\u2015_"
+    "\u2016abcdefghijklmno"
+    "pqrstuvwxyz{|}\u00af\ufffd"
+    "áàéèíìóòúùÑÇŞß¡Ĳ"
+    "âäêëîïôöûüñçşǧıĳ"
+    "ªα©‰Ǧěňőπ€£$←↑→↓"
+    "º¹²³±İńűµ¿÷°¼½¾§"
+    "ÁÀÉÈÍÌÓÒÚÙŘČŠŽÐĿ"
+    "ÂÄÊËÎÏÔÖÛÜřčšžđŀ"
+    "ÃÅÆŒŷÝÕØÞŊŔĆŚŹŦð"
+    "ãåæœŵýõøþŋŕćśźŧ\ufffd"
+)
+
+
+def rds_text(codes) -> str:
+    """Characters of a run of RDS codes. The carriage return ends a RadioText; anything else outside the table is marked."""
+    return "".join("\r" if code == 0x0D else G0[code - 0x20] if code >= 0x20 else "\ufffd" for code in codes)
 
 
 def load(path) -> list[float]:
@@ -156,11 +179,11 @@ def rds_programme(groups) -> dict:
         kind = b >> 11
         if kind == 0:
             segment = b & 3
-            name[segment] = bytes([d >> 8, d & 0xFF]).decode("ascii", "replace")
+            name[segment] = rds_text([d >> 8, d & 0xFF])
             if segment == 3:
                 found["stereo"] = bool(b >> 2 & 1)
         elif kind == 4:  # group type 2, version A
-            text[b & 0xF] = bytes([c >> 8, c & 0xFF, d >> 8, d & 0xFF]).decode("ascii", "replace")
+            text[b & 0xF] = rds_text([c >> 8, c & 0xFF, d >> 8, d & 0xFF])
     if len(name) == 4:
         found["ps"] = "".join(name[i] for i in range(4))
     joined = ""

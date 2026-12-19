@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "kaiser.hpp"
+
 namespace nexuswave::dsp {
 
 // Passes up to 15 kHz and attenuates from 19 kHz up (windowed sinc with a Kaiser window, about 70 dB).
@@ -19,9 +21,8 @@ public:
     void configure(double sample_rate) {
         constexpr double pi = 3.14159265358979323846;
         const double transition = 2.0 * pi * (kStopHz - kPassHz) / sample_rate;
-        const double beta = 0.1102 * (kAttenuationDb - 8.7);
-        std::size_t order = static_cast<std::size_t>(std::ceil((kAttenuationDb - 7.95) / (2.285 * transition)));
-        order += order % 2;
+        const double beta = kaiser_beta(kAttenuationDb);
+        const std::size_t order = kaiser_order(kAttenuationDb, transition);
         const double cutoff = (kPassHz + kStopHz) / 2.0 / sample_rate;
         const double middle = static_cast<double>(order) / 2.0;
         taps_.assign(order + 1, 0.0F);
@@ -30,8 +31,7 @@ public:
         for (std::size_t n = 0; n <= order; ++n) {
             const double offset = static_cast<double>(n) - middle;
             const double sinc = offset == 0.0 ? 2.0 * cutoff : std::sin(2.0 * pi * cutoff * offset) / (pi * offset);
-            const double edge = offset / middle;
-            ideal[n] = sinc * bessel_i0(beta * std::sqrt(1.0 - edge * edge)) / bessel_i0(beta);
+            ideal[n] = sinc * kaiser_window(offset / middle, beta);
             total += ideal[n];
         }
         for (std::size_t n = 0; n <= order; ++n) {
@@ -57,16 +57,6 @@ public:
     }
 
 private:
-    static double bessel_i0(double x) {
-        double term = 1.0;
-        double sum = 1.0;
-        for (int k = 1; k < 40; ++k) {
-            term *= (x / (2.0 * k)) * (x / (2.0 * k));
-            sum += term;
-        }
-        return sum;
-    }
-
     std::vector<float> taps_;
     std::vector<float> history_;
     std::size_t next_ = 0;

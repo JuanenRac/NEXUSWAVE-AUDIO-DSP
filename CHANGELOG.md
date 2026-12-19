@@ -6,6 +6,9 @@
 
 - First generation prototype: a stereo MPX generator with 50 or 75 microsecond pre-emphasis, a 15 kHz audio low-pass, the 19 kHz pilot and the 38 kHz side band, at a configurable composite rate (192 kHz by default).
 - Basic RDS: groups 0A (programme name) and 2A (RadioText), differential coding, shaped biphase symbols and the 57 kHz subcarrier locked to the pilot.
+- The whole basic RDS character set (IEC 62106, table E.1) in PS and RadioText, with accented letters and ñ, from UTF-8 text. A refused text says why (`RdsTextError`).
+- Sample rate conversion of 44.1 and 48 kHz sources to the composite rate (`RateConvertingSource`): polyphase filter flat up to 15 kHz and designed for 96 dB against images, exact ratios counted with integers, the same result for any block size.
+- Tests and measurements of that conversion: response, images, separation, pilot, block boundaries and long runs, in simulation.
 - `AudioSource`, the interface through which a later network receiver will feed the generator.
 - A test program that renders synthetic tones and an independent Python analyser that measures pilot, separation, levels and reads the RDS back.
 - Notes on the pipeline, the signal budget, the interfaces and the simulated measurements (`docs/`).

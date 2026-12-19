@@ -39,7 +39,7 @@ The signal processing shared by the nodes, separate from the integration of any 
 
 | Area | State | What it means here |
 |---|---|---|
-| Software | 🟠 | Prototype: stereo MPX with pilot and basic RDS. No rate conversion, peak limiter or full RDS yet. |
+| Software | 🟠 | Prototype: stereo MPX with pilot and basic RDS, from sources at 44.1, 48 kHz or the composite rate. No peak limiter or full RDS yet. |
 | Tests | 🟠 | Unit tests and automatic measurements on synthetic signals; no third-party receiver or instrument. |
 | Hardware | 🔴 | Nothing has run on real hardware. |
 | Documentation | 🟠 | Eight READMEs and notes on the pipeline, the levels, the interfaces and the simulated measurements. |
@@ -47,7 +47,7 @@ The signal processing shared by the nodes, separate from the integration of any 
 ## What it does
 
 - Portable C++17 core without platform dependencies
-- Stereo MPX with 19 kHz pilot and basic RDS (groups 0A and 2A), with an interface for the audio source
+- Stereo MPX with 19 kHz pilot and RDS (groups 0A and 2A, the whole basic character set) from audio sources at 44.1, 48 kHz or the composite rate
 - Python analyser that measures pilot and separation and reads the RDS back
 
 ## Architecture

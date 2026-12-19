@@ -39,7 +39,7 @@ Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produ
 
 | Bereich | Stand | Bedeutung |
 |---|---|---|
-| Software | 🟠 | Prototyp: Stereo-MPX mit Pilotton und einfachem RDS. Noch ohne Abtastratenwandlung, Spitzenbegrenzer und vollständiges RDS. |
+| Software | 🟠 | Prototyp: Stereo-MPX mit Pilotton und einfachem RDS, aus Quellen mit 44,1, 48 kHz oder der Composite-Rate. Noch ohne Spitzenbegrenzer und vollständiges RDS. |
 | Tests | 🟠 | Unit-Tests und automatische Messungen an synthetischen Signalen; kein fremder Empfänger oder Messgerät. |
 | Hardware | 🔴 | Nichts lief auf echter Hardware. |
 | Dokumentation | 🟠 | Acht README und Notizen zu Signalkette, Pegeln, Schnittstellen und simulierten Messungen. |
@@ -47,7 +47,7 @@ Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produ
 ## Was es tut
 
 - Portabler C++17-Kern ohne Plattformabhängigkeiten
-- Stereo-MPX mit 19-kHz-Pilotton und einfachem RDS (Gruppen 0A und 2A), mit Schnittstelle für die Audioquelle
+- Stereo-MPX mit 19-kHz-Pilotton und RDS (Gruppen 0A und 2A, vollständiger Basis-Zeichensatz) aus Audioquellen mit 44,1, 48 kHz oder der Composite-Rate
 - Python-Analysator, der Pilotton und Kanaltrennung misst und das RDS zurückliest
 
 ## Architektur

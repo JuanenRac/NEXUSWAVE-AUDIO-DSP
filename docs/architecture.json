@@ -6,6 +6,7 @@
   "repository": "NEXUSWAVE-AUDIO-DSP",
   "modules": [
     "Level meter",
+    "Sample rate conversion",
     "Pre-emphasis and audio low-pass",
     "Stereo MPX generator",
     "RDS groups and modulator",
