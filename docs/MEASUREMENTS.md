@@ -19,7 +19,30 @@ Method: `tests/render_mpx.cpp` writes the composite of synthetic tones; `referen
 | Same signal: samples limited | 15 % |
 | Same signal: pilot level | 9.07 % |
 
+## Sample rate conversion, 44.1 and 48 kHz to 192 kHz
+
+The converter alone (`render_mpx --converted`), tones at half of full scale:
+
+| Quantity | 44.1 kHz | 48 kHz |
+|---|---|---|
+| Largest departure from flat, 40 Hz to 15 kHz | below 0.001 dB | below 0.001 dB |
+| Strongest image of a 1 kHz and a 15 kHz tone | -109 dB | -103 dB |
+| Everything but the tone, whole band, 15 kHz | -110 dB | -102 dB |
+
+The composite made from a converted source:
+
+| Quantity | 44.1 kHz | 48 kHz |
+|---|---|---|
+| Stereo separation, 400 Hz to 15 kHz | more than 108 dB | more than 108 dB |
+| Level against a source at 192 kHz, 1 and 15 kHz | within 0.001 dB | within 0.001 dB |
+| Everything but the tone, mono 15 kHz | -125 dB | -152 dB |
+| Change of the pilot level with tones of 18 to 22 kHz at half scale | 0.003 % of 75 kHz | 0.007 % of 75 kHz |
+
+The C++ test (`tests/test_rate.cpp`) compares the converted sine with the ideal one, sample by sample, from 100 Hz to 15 kHz at 192000, 228000, 128001 and 768000 Hz: the largest difference is below -93 dB of the tone. After 60 s it is below -100 dB at 1 kHz, and the number of input frames taken is exactly 60 times the input rate. Blocks of 1 to 20000 frames give the same bits.
+
 ## Limits of these figures
+
+- The converter is measured between nominal rates: two real clocks drift apart, and that is not simulated or handled.
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.

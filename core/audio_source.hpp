@@ -13,7 +13,7 @@ struct StereoFrame {
     float right = 0.0F;
 };
 
-// A source delivers frames at its sample rate, full scale -1 to 1. Decoding, buffering and rate conversion are its job.
+// A source delivers frames at its sample rate, full scale -1 to 1. Decoding and buffering are its job; rate_converter.hpp puts 44.1 and 48 kHz at the composite rate.
 class AudioSource {
 public:
     virtual ~AudioSource() = default;

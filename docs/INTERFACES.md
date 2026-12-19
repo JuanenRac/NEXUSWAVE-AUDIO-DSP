@@ -6,9 +6,19 @@ For the programs that use the engines, among them the future IP-to-MPX node. The
 
 Implement `AudioSource` (`core/audio_source.hpp`):
 
-- `sample_rate()` must be the rate of the generator. There is no rate conversion yet.
+- `sample_rate()` must be the rate of the generator. For 44.1 and 48 kHz, wrap the source (below).
 - `read(frames, count)` returns how many stereo frames it wrote, full scale -1 to 1, and must not block.
 - Decoding, jitter buffer, source supervision and redundancy stay inside the source.
+
+`RateConvertingSource converted(source, rate_of_the_generator)` (`core/rate_converter.hpp`) is an `AudioSource` that converts a 44.1 or 48 kHz source:
+
+- Keep the object for as long as the stream lasts: it holds the state that joins one block to the next.
+- `valid()` is false, and `sample_rate()` 0, for a pair of rates that is not supported.
+- It asks the source only for the frames it needs, in small pieces. If the source changes its rate, it reads nothing more.
+- `delay()` is the delay it adds, in output samples; `invalid_input()` counts the samples that were not finite numbers.
+- Building it allocates memory; `read` does not. It is not thread safe.
+
+`RateConverter` is the same filter on blocks of frames, for programs that do not use `AudioSource`.
 
 `MpxGenerator::render(source, composite, count)` fills the missing frames with silence and counts them, so the pilot and the RDS stay on air when the audio stops. It returns false if the rates differ.
 

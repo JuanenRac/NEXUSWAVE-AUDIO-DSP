@@ -4,6 +4,7 @@ Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 
 Needs the program render_mpx, built with the host tests into build/tests. Without it the measurements are skipped, except in CI.
 """
+import cmath
 import math
 import os
 import subprocess
@@ -209,6 +210,109 @@ class OtherRateTest(MeasurementCase):
         left, right = analyzer.stereo_levels(samples, self.rate, 1000, SETTLE, phase, 1 - PILOT)
         self.assertAlmostEqual(level, PILOT, delta=0.0002)
         self.assertGreater(analyzer.decibels(left / right), 60)
+
+
+def without_tones(samples, rate, frequencies):
+    """What is left of a signal after taking out the given tones: everything that should not be there. Use whole cycles."""
+    rest = list(samples)
+    for frequency in frequencies:
+        value = analyzer.tone(samples, rate, frequency)
+        amplitude, phase, step = abs(value), cmath.phase(value), 2 * math.pi * frequency / rate
+        rest = [sample - amplitude * math.sin(step * n + phase) for n, sample in enumerate(rest)]
+    return rest
+
+
+def rms(samples) -> float:
+    return math.sqrt(sum(value * value for value in samples) / len(samples))
+
+
+class ConverterTest(MeasurementCase):
+    """The sample rate conversion on its own: what leaves the converter, before the MPX chain."""
+
+    def converted(self, source_rate, frequency):
+        return self.render("--converted", "--source-rate", source_rate, "--left", frequency, 0.5)[SETTLE:]
+
+    def test_response_in_the_audio_band(self):
+        for source_rate in (44100, 48000):
+            gains = [analyzer.decibels(analyzer.level(self.converted(source_rate, f), self.rate, f) / 0.5)
+                     for f in (40, 400, 1000, 5000, 10000, 14000, 15000)]
+            report(f"converter_{source_rate}_worst_response_up_to_15_kHz", max(map(abs, gains)), "dB")
+            self.assertLess(max(map(abs, gains)), 0.002)
+
+    def test_images_of_a_tone(self):
+        for source_rate in (44100, 48000):
+            worst = -200.0
+            for frequency in (1000, 15000):
+                body = self.converted(source_rate, frequency)
+                images = [k * source_rate + side * frequency for k in (1, 2) for side in (-1, 1)]
+                for image in (value for value in images if value < self.rate / 2):
+                    worst = max(worst, analyzer.decibels(analyzer.level(body, self.rate, image) / 0.5))
+            report(f"converter_{source_rate}_strongest_image", worst, "dB")
+            self.assertLess(worst, -95)
+
+    def test_everything_else_over_the_whole_band(self):
+        for source_rate in (44100, 48000):
+            body = self.converted(source_rate, 15000)
+            rest = analyzer.decibels(rms(without_tones(body, self.rate, [15000])) / rms(body))
+            report(f"converter_{source_rate}_images_and_noise_total_15_kHz", rest, "dB")
+            self.assertLess(rest, -90)
+
+
+class ConvertedSourceTest(MeasurementCase):
+    """The composite made from a 44.1 or 48 kHz source."""
+
+    def test_separation_pilot_and_level(self):
+        for source_rate in (44100, 48000):
+            for frequency in (400, 1000, 10000, 15000):
+                samples = self.render("--source-rate", source_rate, "--left", frequency, 0.5, "--pre-emphasis", 0)
+                level, phase, pilot_frequency = analyzer.pilot(samples, self.rate, SETTLE)
+                left, right = analyzer.stereo_levels(samples, self.rate, frequency, SETTLE, phase, AUDIO)
+                separation = analyzer.decibels(left / right)
+                report(f"separation_from_{source_rate}_at_{frequency}_Hz", separation, "dB")
+                self.assertGreater(separation, 60)
+                self.assertAlmostEqual(left, 0.5, delta=0.003)
+                self.assertAlmostEqual(level, PILOT, delta=0.0002)
+                self.assertLess(abs(pilot_frequency - 19000), 0.01)
+
+    def test_same_level_as_a_source_at_the_composite_rate(self):
+        for frequency in (1000, 15000):
+            options = ("--left", frequency, 0.3, "--right", frequency, 0.3, "--mono", "--no-rds", "--pre-emphasis", 0)
+            direct = analyzer.level(self.render(*options)[SETTLE:], self.rate, frequency)
+            for source_rate in (44100, 48000):
+                body = self.render("--source-rate", source_rate, *options)[SETTLE:]
+                difference = analyzer.decibels(analyzer.level(body, self.rate, frequency) / direct)
+                report(f"response_from_{source_rate}_against_direct_at_{frequency}_Hz", difference, "dB")
+                self.assertLess(abs(difference), 0.002)
+
+    def test_nothing_else_in_the_composite(self):
+        for source_rate in (44100, 48000):
+            body = self.render("--source-rate", source_rate, "--left", 15000, 0.5, "--right", 15000, 0.5, "--mono",
+                               "--no-rds", "--pre-emphasis", 0)[SETTLE:]
+            rest = analyzer.decibels(rms(without_tones(body, self.rate, [15000])) / rms(body))
+            report(f"composite_from_{source_rate}_rest_total", rest, "dB")
+            self.assertLess(rest, -80)
+
+    def test_tones_above_the_band_leave_the_pilot_alone(self):
+        for source_rate in (44100, 48000):
+            worst = 0.0
+            for frequency in (18000, 19000, 20000, 22000):
+                samples = self.render("--source-rate", source_rate, "--left", frequency, 0.5, "--right", frequency, 0.5,
+                                      "--pre-emphasis", 0, "--no-rds")
+                level, _, _ = analyzer.pilot(samples, self.rate, SETTLE)
+                worst = max(worst, abs(level - PILOT))
+            report(f"pilot_change_with_high_tones_from_{source_rate}", 100 * worst, "% of 75 kHz")
+            self.assertLess(worst, 0.0002)
+
+    def test_default_pre_emphasis_and_rds_with_a_44_1_khz_source(self):
+        body = self.render("--source-rate", 44100, "--left", 10000, 0.1, "--right", 10000, 0.1, "--mono", "--no-rds")[SETTLE:]
+        gain = analyzer.level(body, self.rate, 10000) / 0.1
+        expected = math.sqrt(1 + (2 * math.pi * 10000 * 50e-6) ** 2)
+        self.assertAlmostEqual(analyzer.decibels(gain), analyzer.decibels(expected), delta=0.2)
+        samples = self.render("--source-rate", 44100, "--left", 1000, 0.7, "--pi", "E123", "--ps", "NEXUS FM", seconds=1.3)
+        _, phase, _ = analyzer.pilot(samples, self.rate, SETTLE)
+        groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, phase, True))
+        self.assertEqual(bad, 0)
+        self.assertEqual(analyzer.rds_programme(groups)["ps"], "NEXUS FM")
 
 
 if __name__ == "__main__":
