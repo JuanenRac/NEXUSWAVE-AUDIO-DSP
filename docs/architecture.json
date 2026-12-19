@@ -1,0 +1,16 @@
+{
+  "inputs": [
+    "Audio samples",
+    "RDS data"
+  ],
+  "repository": "NEXUSWAVE-AUDIO-DSP",
+  "modules": [
+    "Level meter",
+    "MPX composite",
+    "RDS checkword",
+    "Reference model"
+  ],
+  "outputs": [
+    "MPX baseband samples"
+  ]
+}
