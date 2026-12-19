@@ -47,10 +47,8 @@ The signal processing shared by the nodes, separate from the integration of any 
 ## What it does
 
 - Portable C++17 core without platform dependencies
-- Stereo MPX with 19 kHz pilot and basic RDS (groups 0A and 2A), with an interface for the audio source
+- Stereo MPX with 19 kHz pilot and RDS (groups 0A and 2A, the whole basic character set) from audio sources at 44.1, 48 kHz or the composite rate
 - Python analyser that measures pilot and separation and reads the RDS back
-- Sample rate conversion of 44.1 and 48 kHz sources to the composite rate
-- PS and RadioText with the whole basic RDS character set, accented letters and ñ included
 
 ## Architecture
 

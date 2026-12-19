@@ -47,10 +47,8 @@ L'elaborazione del segnale condivisa dai nodi, separata dall'integrazione dei pr
 ## Cosa fa
 
 - Nucleo C++17 portabile senza dipendenze di piattaforma
-- MPX stereo con pilota a 19 kHz e RDS di base (gruppi 0A e 2A), con un'interfaccia per la sorgente audio
+- MPX stereo con pilota a 19 kHz e RDS (gruppi 0A e 2A, l'intero set di caratteri di base) da sorgenti audio a 44,1, 48 kHz o alla frequenza del composito
 - Analizzatore Python che misura pilota e separazione e rilegge l'RDS
-- Conversione delle sorgenti a 44,1 e 48 kHz alla frequenza del composito
-- PS e RadioText con l'intero set di caratteri di base RDS, lettere accentate e ñ comprese
 
 ## Architettura
 

@@ -47,10 +47,8 @@ Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produ
 ## Was es tut
 
 - Portabler C++17-Kern ohne Plattformabhängigkeiten
-- Stereo-MPX mit 19-kHz-Pilotton und einfachem RDS (Gruppen 0A und 2A), mit Schnittstelle für die Audioquelle
+- Stereo-MPX mit 19-kHz-Pilotton und RDS (Gruppen 0A und 2A, vollständiger Basis-Zeichensatz) aus Audioquellen mit 44,1, 48 kHz oder der Composite-Rate
 - Python-Analysator, der Pilotton und Kanaltrennung misst und das RDS zurückliest
-- Abtastratenwandlung von 44,1- und 48-kHz-Quellen auf die Composite-Rate
-- PS und RadioText mit dem vollständigen Basis-Zeichensatz von RDS, einschließlich Akzentbuchstaben und ñ
 
 ## Architektur
 

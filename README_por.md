@@ -47,10 +47,8 @@ O processamento de sinal partilhado pelos nós, separado da integração de cada
 ## O que faz
 
 - Núcleo C++17 portátil sem dependências de plataforma
-- MPX estéreo com piloto de 19 kHz e RDS básico (grupos 0A e 2A), com uma interface para a fonte de áudio
+- MPX estéreo com piloto de 19 kHz e RDS (grupos 0A e 2A, todo o conjunto básico de caracteres) a partir de fontes de áudio a 44,1, 48 kHz ou à frequência do composto
 - Analisador em Python que mede o piloto e a separação e volta a ler o RDS
-- Conversão de fontes a 44,1 e 48 kHz para a frequência do composto
-- PS e RadioText com todo o conjunto básico de caracteres RDS, incluindo letras acentuadas e ñ
 
 ## Arquitetura
 

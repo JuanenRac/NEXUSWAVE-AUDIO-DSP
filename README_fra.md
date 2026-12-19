@@ -47,10 +47,8 @@ Le traitement du signal partagé par les nœuds, séparé de l'intégration des 
 ## Ce qu'il fait
 
 - Cœur C++17 portable sans dépendances de plateforme
-- MPX stéréo avec pilote 19 kHz et RDS de base (groupes 0A et 2A), avec une interface pour la source audio
+- MPX stéréo avec pilote 19 kHz et RDS (groupes 0A et 2A, tout le jeu de caractères de base) à partir de sources audio à 44,1, 48 kHz ou à la fréquence du composite
 - Analyseur Python qui mesure le pilote et la séparation et relit le RDS
-- Conversion des sources à 44,1 et 48 kHz à la fréquence du composite
-- PS et RadioText avec tout le jeu de caractères de base du RDS, lettres accentuées et ñ compris
 
 ## Architecture
 
