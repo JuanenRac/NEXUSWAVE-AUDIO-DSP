@@ -104,13 +104,16 @@ static double worst_error(RateConvertingSource& converted, double frequency, uns
 static void test_supported_rates() {
     RateConverter converter;
     CHECK(converter.needed(10) == 0);
-    for (const std::uint32_t input : {0U, 8000U, 32000U, 88200U, 96000U, 192000U}) {
+    for (const std::uint32_t input : {0U, 8000U, 32000U, 176400U, 192000U}) {
         CHECK(!converter.configure(input, 192000));
     }
     CHECK(!converter.configure(48000, 44100));
+    CHECK(!converter.configure(96000, 88200));
     CHECK(!converter.configure(48000, 768001));
     CHECK(converter.configure(44100, 192000));
     CHECK(converter.configure(48000, 48000));
+    CHECK(converter.configure(88200, 192000));
+    CHECK(converter.configure(96000, 192000));
 
     Sine odd(32000, 1000.0);
     RateConvertingSource refused(odd, 192000);
@@ -127,7 +130,7 @@ static void test_supported_rates() {
 }
 
 static void test_accuracy_in_the_audio_band() {
-    for (const std::uint32_t input : {44100U, 48000U}) {
+    for (const std::uint32_t input : {44100U, 48000U, 88200U, 96000U}) {
         for (const std::uint32_t output : {192000U, 228000U, 128001U, 768000U}) {
             double worst = 0.0;
             for (const double frequency : {100.0, 1000.0, 5000.0, 10000.0, 15000.0}) {
@@ -150,6 +153,11 @@ static void test_delay_and_unity_gain() {
     RateConverter converter;
     CHECK(converter.configure(48000, 192000));
     CHECK(converter.delay() == 68.0);
+    CHECK(converter.configure(96000, 192000));
+    CHECK(converter.delay() == 66.0);
+    CHECK(converter.configure(88200, 192000));
+    CHECK(std::fabs(converter.delay() - 31.0 * 192000.0 / 88200.0) < 1.0e-9);
+    CHECK(converter.configure(48000, 192000));
     const std::vector<StereoFrame> constant(400, StereoFrame{1.0F, -1.0F});
     std::vector<StereoFrame> out(1200);
     std::size_t used = 0;
@@ -161,7 +169,7 @@ static void test_delay_and_unity_gain() {
 }
 
 static void test_blocks_do_not_change_the_signal() {
-    for (const std::uint32_t input : {44100U, 48000U}) {
+    for (const std::uint32_t input : {44100U, 48000U, 88200U, 96000U}) {
         Sine whole_source(input, 997.0);
         RateConvertingSource whole(whole_source, 192000);
         const std::vector<StereoFrame> expected = pull(whole, 20000, 20000);
@@ -197,24 +205,26 @@ static void test_an_empty_source_loses_nothing() {
 
 static void test_no_drift_on_long_runs() {
     const unsigned long long seconds = 60;
-    for (const std::uint32_t output : {192000U, 128001U}) {
-        Sine source(44100, 1000.0);
-        RateConvertingSource converted(source, output);
-        std::vector<StereoFrame> block(4001);
-        unsigned long long done = 0;
-        const unsigned long long total = seconds * output;
-        while (done < total) {
-            const std::size_t wanted = total - done < block.size() ? static_cast<std::size_t>(total - done) : block.size();
-            CHECK(converted.read(block.data(), wanted) == wanted);
-            done += wanted;
+    for (const std::uint32_t input : {44100U, 88200U}) {
+        for (const std::uint32_t output : {192000U, 128001U}) {
+            Sine source(input, 1000.0);
+            RateConvertingSource converted(source, output);
+            std::vector<StereoFrame> block(4001);
+            unsigned long long done = 0;
+            const unsigned long long total = seconds * output;
+            while (done < total) {
+                const std::size_t wanted = total - done < block.size() ? static_cast<std::size_t>(total - done) : block.size();
+                CHECK(converted.read(block.data(), wanted) == wanted);
+                done += wanted;
+            }
+            // Exactly one input second for every output second, to the frame.
+            CHECK(source.at == (total - 1) * input / output + 1);
+            CHECK(source.at == seconds * input);
+            const double error = worst_error(converted, 1000.0, total, output / 10);
+            std::printf("MEASURED conversion_error_from_%u_after_%llu_s_at_%u = %.1f dB of the tone\n", input, seconds, output,
+                        20.0 * std::log10(error / 0.5));
+            CHECK(error < 0.5 * 5.0e-5);
         }
-        // Exactly one input second for every output second, to the frame.
-        CHECK(source.at == (total - 1) * 44100ULL / output + 1);
-        CHECK(source.at == seconds * 44100ULL);
-        const double error = worst_error(converted, 1000.0, total, output / 10);
-        std::printf("MEASURED conversion_error_after_%llu_s_at_%u = %.1f dB of the tone\n", seconds, output,
-                    20.0 * std::log10(error / 0.5));
-        CHECK(error < 0.5 * 5.0e-5);
     }
 }
 
