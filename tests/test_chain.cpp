@@ -1,0 +1,186 @@
+// NEXUSWAVE-AUDIO-DSP - tests of the clock, the filters, the generator and the audio source interface.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+
+#include <cmath>
+#include <limits>
+#include <vector>
+
+#include "../core/mpx_generator.hpp"
+#include "check.hpp"
+
+using namespace nexuswave::dsp;
+
+static const double kPi = 3.14159265358979323846;
+
+// Amplitude that comes out of a block for a full-scale-relative tone, once it has settled.
+template <typename Block>
+static double gain_at(Block& block, double frequency, double rate) {
+    double peak = 0.0;
+    for (int i = 0; i < 20000; ++i) {
+        const double input = 0.1 * std::sin(2.0 * kPi * frequency * i / rate);
+        const double output = block.process(static_cast<float>(input));
+        if (i > 2000 && std::fabs(output) > peak) {
+            peak = std::fabs(output);
+        }
+    }
+    return peak / 0.1;
+}
+
+static double decibels(double gain) { return 20.0 * std::log10(gain); }
+
+static void test_clock() {
+    PilotClock clock(192000);
+    int bits = 0;
+    for (int i = 0; i < 192000 * 10; ++i) {
+        bits += clock.advance() ? 1 : 0;
+    }
+    // 10 s of samples are 190000 pilot cycles, exactly 11875 RDS bits, and the phase is back at zero.
+    CHECK(bits == 11875);
+    CHECK(clock.phase() == 0.0);
+    CHECK(clock.bit_position() == 0.0);
+}
+
+static void test_pre_emphasis() {
+    PreEmphasis off;
+    off.configure(0.0, 192000.0);
+    CHECK(off.process(0.25F) == 0.25F);
+    CHECK(off.process(-0.5F) == -0.5F);
+    for (const double tau : {50.0, 75.0}) {
+        for (const double frequency : {400.0, 3000.0, 10000.0, 15000.0}) {
+            PreEmphasis emphasis;
+            emphasis.configure(tau, 192000.0);
+            const double analog = std::sqrt(1.0 + std::pow(2.0 * kPi * frequency * tau * 1.0e-6, 2.0));
+            CHECK(std::fabs(decibels(gain_at(emphasis, frequency, 192000.0)) - decibels(analog)) < 0.2);
+        }
+    }
+}
+
+static void test_low_pass() {
+    for (const double rate : {192000.0, 228000.0}) {
+        for (const double frequency : {50.0, 1000.0, 10000.0, 15000.0}) {
+            AudioLowPass filter;
+            filter.configure(rate);
+            CHECK(std::fabs(decibels(gain_at(filter, frequency, rate))) < 0.05);
+        }
+        for (const double frequency : {19000.0, 23000.0, 38000.0, 57000.0}) {
+            AudioLowPass filter;
+            filter.configure(rate);
+            CHECK(decibels(gain_at(filter, frequency, rate)) < -65.0);
+        }
+    }
+}
+
+static void test_configuration() {
+    MpxGenerator generator;
+    CHECK(generator.configure(MpxConfig{}));
+    MpxConfig config;
+    config.sample_rate = 96000;
+    CHECK(!generator.configure(config));
+    config = MpxConfig{};
+    config.pre_emphasis_us = 60.0;
+    CHECK(!generator.configure(config));
+    config = MpxConfig{};
+    config.pilot_level = 0.2F;
+    CHECK(!generator.configure(config));
+    config = MpxConfig{};
+    config.rds_level = 0.2F;
+    CHECK(!generator.configure(config));
+    CHECK(generator.config().sample_rate == 192000);
+    CHECK(std::fabs(generator.audio_gain() - (1.0F - 0.09F - 2.0F / 75.0F)) < 1.0e-6F);
+    config = MpxConfig{};
+    config.stereo = false;
+    config.rds = false;
+    CHECK(generator.configure(config));
+    CHECK(generator.audio_gain() == 1.0F);
+}
+
+static void test_mono_has_no_pilot_and_silence_stays_silent() {
+    MpxGenerator generator;
+    MpxConfig config;
+    config.stereo = false;
+    config.rds = false;
+    CHECK(generator.configure(config));
+    for (int i = 0; i < 5000; ++i) {
+        CHECK(generator.sample(0.0F, 0.0F) == 0.0F);
+    }
+}
+
+static void test_levels_stay_inside_full_scale() {
+    MpxGenerator generator;
+    MpxConfig config;
+    config.pre_emphasis_us = 75.0;
+    CHECK(generator.configure(config));
+    generator.rds().set_radiotext("Level test");
+    for (int i = 0; i < 100000; ++i) {
+        const float tone = static_cast<float>(std::sin(2.0 * kPi * 12000.0 * i / 192000.0));
+        const float output = generator.sample(tone, -tone);
+        CHECK(output <= 1.0F && output >= -1.0F);
+    }
+    // 12 kHz at full scale with 75 us is far above full scale: the limit before the filter must have worked.
+    CHECK(generator.counters().audio_clipped > 0);
+    CHECK(generator.counters().samples == 100000);
+}
+
+static void test_invalid_samples_are_silence() {
+    MpxGenerator generator;
+    for (int i = 0; i < 1000; ++i) {
+        const float output = generator.sample(std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity());
+        CHECK(std::isfinite(output));
+    }
+    CHECK(generator.counters().invalid_input == 2000);
+}
+
+namespace {
+
+class ShortSource : public AudioSource {
+public:
+    ShortSource(std::uint32_t rate, std::size_t available) : rate_(rate), available_(available) {}
+    std::uint32_t sample_rate() const override { return rate_; }
+    std::size_t read(StereoFrame* frames, std::size_t count) override {
+        const std::size_t given = count < available_ ? count : available_;
+        for (std::size_t i = 0; i < given; ++i) {
+            frames[i] = StereoFrame{0.5F, 0.5F};
+        }
+        available_ -= given;
+        return given;
+    }
+
+private:
+    std::uint32_t rate_;
+    std::size_t available_;
+};
+
+}  // namespace
+
+static void test_source_interface() {
+    MpxGenerator generator;
+    std::vector<float> composite(1000, 2.0F);
+    ShortSource wrong_rate(48000, 1000);
+    CHECK(!generator.render(wrong_rate, composite.data(), composite.size()));
+    CHECK(composite[0] == 2.0F);
+    ShortSource source(192000, 300);
+    CHECK(generator.render(source, composite.data(), composite.size()));
+    CHECK(generator.counters().underrun == 700);
+    CHECK(generator.counters().samples == 1000);
+    for (const float value : composite) {
+        CHECK(value <= 1.0F && value >= -1.0F);
+    }
+    // After the underrun the pilot is still on air.
+    float highest = 0.0F;
+    for (std::size_t i = 800; i < 1000; ++i) {
+        highest = std::fabs(composite[i]) > highest ? std::fabs(composite[i]) : highest;
+    }
+    CHECK(highest > 0.07F);
+}
+
+int main() {
+    test_clock();
+    test_pre_emphasis();
+    test_low_pass();
+    test_configuration();
+    test_mono_has_no_pilot_and_silence_stays_silent();
+    test_levels_stay_inside_full_scale();
+    test_invalid_samples_are_silence();
+    test_source_interface();
+    return check_result();
+}

@@ -1,0 +1,176 @@
+// NEXUSWAVE-AUDIO-DSP - stereo FM composite with pilot and basic RDS. An output of 1.0 stands for 75 kHz of deviation.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+
+#pragma once
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+#include "audio_source.hpp"
+#include "lowpass.hpp"
+#include "mpx.hpp"
+#include "pilot_clock.hpp"
+#include "preemphasis.hpp"
+#include "rds_groups.hpp"
+#include "rds_modulator.hpp"
+
+namespace nexuswave::dsp {
+
+struct MpxConfig {
+    std::uint32_t sample_rate = 192000;
+    double pre_emphasis_us = 50.0;      // ITU-R BS.450: 50 or 75; 0 turns it off for measurements
+    float pilot_level = 0.09F;          // ITU-R BS.450: 8 to 10 % of the maximum deviation
+    float rds_level = 2.0F / 75.0F;     // IEC 62106: 1 to 7.5 kHz of the 75 kHz; 2 kHz is its recommendation
+    bool stereo = true;
+    bool rds = true;
+    bool rds_quadrature = true;         // IEC 62106: in quadrature with, or in phase with, the third harmonic of the pilot
+};
+
+// Lowest rate that holds the whole composite (57 kHz plus 2.4 kHz of RDS) with room for the output filter.
+constexpr std::uint32_t kMpxMinimumRate = 128000;
+constexpr std::uint32_t kMpxMaximumRate = 768000;
+
+inline bool mpx_config_is_valid(const MpxConfig& config) {
+    const bool rate = config.sample_rate >= kMpxMinimumRate && config.sample_rate <= kMpxMaximumRate;
+    const bool emphasis = config.pre_emphasis_us == 0.0 || config.pre_emphasis_us == 50.0 || config.pre_emphasis_us == 75.0;
+    const bool pilot = config.pilot_level >= 0.08F && config.pilot_level <= 0.10F;
+    const bool data = config.rds_level >= 1.0F / 75.0F && config.rds_level <= 7.5F / 75.0F;
+    return rate && emphasis && pilot && data;
+}
+
+struct MpxCounters {
+    std::uint64_t samples = 0;
+    std::uint64_t audio_clipped = 0;      // a channel reached full scale after the pre-emphasis
+    std::uint64_t audio_limited = 0;      // the audio part of the composite went over its share (overshoot of the filter)
+    std::uint64_t invalid_input = 0;      // samples that were not finite numbers, taken as silence
+    std::uint64_t underrun = 0;           // frames that the source did not deliver, taken as silence
+    float peak = 0.0F;                    // highest composite value there would have been without that limit
+};
+
+class MpxGenerator {
+public:
+    MpxGenerator() : clock_(MpxConfig{}.sample_rate) { configure(MpxConfig{}); }
+
+    // Applies a configuration and restarts the signal. An invalid one is refused and nothing changes.
+    bool configure(const MpxConfig& config) {
+        if (!mpx_config_is_valid(config)) {
+            return false;
+        }
+        config_ = config;
+        clock_ = PilotClock(config.sample_rate);
+        const double rate = static_cast<double>(config.sample_rate);
+        left_emphasis_.configure(config.pre_emphasis_us, rate);
+        right_emphasis_.configure(config.pre_emphasis_us, rate);
+        left_filter_.configure(rate);
+        right_filter_.configure(rate);
+        modulator_ = RdsModulator();
+        rds_.set_stereo(config.stereo);
+        counters_ = MpxCounters{};
+        if (config.rds) {
+            modulator_.next_bit(rds_);
+        }
+        return true;
+    }
+
+    const MpxConfig& config() const { return config_; }
+    const MpxCounters& counters() const { return counters_; }
+    // Programme data of the RDS. Changes take effect from the next group.
+    RdsEncoder& rds() { return rds_; }
+
+    // Share of the full deviation left to the audio after the pilot and the RDS.
+    float audio_gain() const {
+        return 1.0F - (config_.stereo ? config_.pilot_level : 0.0F) - (config_.rds ? config_.rds_level : 0.0F);
+    }
+
+    // Samples by which the audio comes out behind the input.
+    std::size_t audio_delay() const { return left_filter_.delay(); }
+
+    float sample(float left, float right) {
+        const float filtered_left = left_filter_.process(limit(left_emphasis_.process(finite(left))));
+        const float filtered_right = right_filter_.process(limit(right_emphasis_.process(finite(right))));
+        const double phase = clock_.phase();
+        const float gain = audio_gain();
+        float audio = 0.0F;
+        float added = 0.0F;  // pilot and RDS, which the limit below never touches
+        if (config_.stereo) {
+            audio = mpx_sample(filtered_left, filtered_right, static_cast<float>(phase), MpxGains{gain, gain, 0.0F});
+            added = config_.pilot_level * static_cast<float>(std::sin(phase));
+        } else {
+            audio = gain * 0.5F * (filtered_left + filtered_right);
+        }
+        if (config_.rds) {
+            const double carrier = config_.rds_quadrature ? std::cos(3.0 * phase) : std::sin(3.0 * phase);
+            added += config_.rds_level * static_cast<float>(modulator_.value(clock_.bit_position()) * carrier);
+        }
+        if (clock_.advance() && config_.rds) {
+            modulator_.next_bit(rds_);
+        }
+        ++counters_.samples;
+        if (std::fabs(audio + added) > counters_.peak) {
+            counters_.peak = std::fabs(audio + added);
+        }
+        if (audio > gain || audio < -gain) {
+            ++counters_.audio_limited;
+            audio = audio > 0.0F ? gain : -gain;
+        }
+        return audio + added;
+    }
+
+    void process(const StereoFrame* frames, float* composite, std::size_t count) {
+        for (std::size_t i = 0; i < count; ++i) {
+            composite[i] = sample(frames[i].left, frames[i].right);
+        }
+    }
+
+    // Fills count composite samples from a source. Missing frames are silence, so the pilot and the RDS stay on air.
+    // Returns false, writing nothing, when the source does not run at the rate of the generator.
+    bool render(AudioSource& source, float* composite, std::size_t count) {
+        if (source.sample_rate() != config_.sample_rate) {
+            return false;
+        }
+        StereoFrame block[64];
+        std::size_t done = 0;
+        while (done < count) {
+            const std::size_t wanted = count - done < 64 ? count - done : 64;
+            std::size_t got = source.read(block, wanted);
+            got = got > wanted ? wanted : got;
+            for (std::size_t i = got; i < wanted; ++i) {
+                block[i] = StereoFrame{};
+            }
+            counters_.underrun += wanted - got;
+            process(block, composite + done, wanted);
+            done += wanted;
+        }
+        return true;
+    }
+
+private:
+    float finite(float value) {
+        if (std::isfinite(value)) {
+            return value;
+        }
+        ++counters_.invalid_input;
+        return 0.0F;
+    }
+
+    float limit(float value) {
+        if (value <= 1.0F && value >= -1.0F) {
+            return value;
+        }
+        ++counters_.audio_clipped;
+        return value > 0.0F ? 1.0F : -1.0F;
+    }
+
+    MpxConfig config_{};
+    PilotClock clock_;
+    PreEmphasis left_emphasis_;
+    PreEmphasis right_emphasis_;
+    AudioLowPass left_filter_;
+    AudioLowPass right_filter_;
+    RdsEncoder rds_;
+    RdsModulator modulator_;
+    MpxCounters counters_{};
+};
+
+}  // namespace nexuswave::dsp

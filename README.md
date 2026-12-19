@@ -25,13 +25,13 @@
 
 ---
 
-**Where it stands:** version 0.0.1 is a skeleton. What exists is a minimal structure with its tests; the features described below are planned. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.1. There is a first generation prototype, stereo MPX with pilot and basic RDS, measured only in simulation on a PC. Nothing has been tried on real hardware.
 
 ## Overview
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-The signal processing shared by the nodes, separate from the integration of any product. It holds the MPX engine and the RDS engine as libraries, with a Python reference model to build test vectors. Today only a few small building blocks exist.
+The signal processing shared by the nodes, separate from the integration of any product. It holds the MPX engine and the RDS engine as libraries, with a Python reference model and analyser that measures the signal. A first prototype generates stereo MPX with basic RDS, tried only in simulation.
 
 ## Project status
 
@@ -39,16 +39,16 @@ The signal processing shared by the nodes, separate from the integration of any 
 
 | Area | State | What it means here |
 |---|---|---|
-| Software | 🟠 | A minimal skeleton; the planned features are not written. |
-| Tests | 🟠 | Tests cover only the skeleton. |
+| Software | 🟠 | Prototype: stereo MPX with pilot and basic RDS. No rate conversion, peak limiter or full RDS yet. |
+| Tests | 🟠 | Unit tests and automatic measurements on synthetic signals; no third-party receiver or instrument. |
 | Hardware | 🔴 | Nothing has run on real hardware. |
-| Documentation | 🟠 | Eight READMEs and first notes; it will grow with the code. |
+| Documentation | 🟠 | Eight READMEs and notes on the pipeline, the levels, the interfaces and the simulated measurements. |
 
-## Planned scope
+## What it does
 
 - Portable C++17 core without platform dependencies
-- MPX composite and RDS engines used by the nodes
-- Python reference model to produce test vectors
+- Stereo MPX with 19 kHz pilot and basic RDS (groups 0A and 2A), with an interface for the audio source
+- Python analyser that measures pilot and separation and reads the RDS back
 
 ## Architecture
 
@@ -56,7 +56,7 @@ The signal processing shared by the nodes, separate from the integration of any 
   <img src="images/architecture.svg" alt="NEXUSWAVE-AUDIO-DSP - Architecture" width="100%">
 </p>
 
-Main parts: Level meter, MPX composite, RDS checkword, Reference model.
+Main parts: Level meter, Pre-emphasis and audio low-pass, Stereo MPX generator, RDS groups and modulator, Reference model and analyser.
 
 ## Repository structure
 

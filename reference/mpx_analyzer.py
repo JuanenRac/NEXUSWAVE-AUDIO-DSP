@@ -1,0 +1,174 @@
+"""NEXUSWAVE-AUDIO-DSP - measures a composite signal: tones, pilot, stereo and the RDS data.
+
+Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+
+Written from the public standards (ITU-R BS.450, IEC 62106) and independent of the C++ generator, so that each one checks the
+other. Standard library only. An amplitude of 1.0 stands for 75 kHz of deviation.
+"""
+from __future__ import annotations
+
+import array
+import cmath
+import math
+import sys
+
+from mpx_reference import rds_checkword
+
+PILOT_HZ = 19000.0
+BIT_PILOT_CYCLES = 16
+BIT_RATE = PILOT_HZ / BIT_PILOT_CYCLES
+OFFSETS = {"A": 0x0FC, "B": 0x198, "C": 0x168, "C'": 0x350, "D": 0x1B4}
+
+
+def load(path) -> list[float]:
+    values = array.array("f")
+    with open(path, "rb") as stream:
+        values.frombytes(stream.read())
+    if sys.byteorder != "little":
+        values.byteswap()
+    return values.tolist()
+
+
+def tone(samples, rate: float, frequency: float) -> complex:
+    """Amplitude and phase of one component: a*sin(2*pi*f*n/rate + p) gives a*exp(1j*p). Use whole cycles."""
+    step = cmath.exp(-2j * math.pi * frequency / rate)
+    turn = 1 + 0j
+    total = 0j
+    for index, value in enumerate(samples):
+        total += value * turn
+        turn *= step
+        if index % 4096 == 4095:
+            turn /= abs(turn)
+    return 2j * total / len(samples)
+
+
+def level(samples, rate: float, frequency: float) -> float:
+    return abs(tone(samples, rate, frequency))
+
+
+def decibels(ratio: float) -> float:
+    return 20 * math.log10(max(ratio, 1e-12))
+
+
+def pilot(samples, rate: float, start: int) -> tuple[float, float, float]:
+    """Level, phase at sample 0 and frequency of the pilot, from samples[start:]."""
+    body = samples[start:]
+    half = len(body) // 2
+    first = tone(body[:half], rate, PILOT_HZ)
+    second = tone(body[half:], rate, PILOT_HZ)
+    # The phase that the second half gained over the nominal frequency gives the frequency error.
+    expected = 2 * math.pi * PILOT_HZ * half / rate
+    drift = cmath.phase(second / (first * cmath.exp(1j * expected)))
+    frequency = PILOT_HZ + drift * rate / (2 * math.pi * half)
+    whole = tone(body, rate, PILOT_HZ)
+    phase = cmath.phase(whole) - 2 * math.pi * PILOT_HZ * start / rate
+    return abs(whole), phase % (2 * math.pi), frequency
+
+
+def stereo_levels(samples, rate: float, frequency: float, start: int, pilot_phase: float, audio_gain: float) -> tuple[float, float]:
+    """Levels of one audio frequency in the decoded left and right channels, as a receiver locked to the pilot sees them."""
+    body = samples[start:]
+    reference = [2 * math.sin(2 * (2 * math.pi * PILOT_HZ * (start + n) / rate + pilot_phase)) for n in range(len(body))]
+    mono = tone(body, rate, frequency)
+    side = tone([value * carrier for value, carrier in zip(body, reference)], rate, frequency)
+    return abs(mono + side) / audio_gain, abs(mono - side) / audio_gain
+
+
+def _shape(time: float) -> float:
+    denominator = 1 - 64 * time * time
+    return math.pi / 4 if abs(denominator) < 1e-9 else math.cos(4 * math.pi * time) / denominator
+
+
+def _symbol(time: float) -> float:
+    return _shape(time + 0.25) - _shape(time - 0.25)
+
+
+def rds_bits(samples, rate: float, pilot_phase: float, quadrature: bool = True) -> list[int]:
+    """Demodulates the 57 kHz subcarrier with a filter matched to the biphase symbol and undoes the differential coding."""
+    step = 2 * math.pi * PILOT_HZ / rate
+    carrier = math.cos if quadrature else math.sin
+    mixed = [value * carrier(3 * (step * n + pilot_phase)) for n, value in enumerate(samples)]
+    bit = rate / BIT_RATE
+    # The template spans two bits on each side of the centre of the symbol.
+    half = int(2 * bit)
+    template = [_symbol(k / bit) for k in range(-half, half + 1)]
+    # Bit periods start every 16 pilot cycles from some cycle that the receiver does not know.
+    first_zero = ((-pilot_phase) % (2 * math.pi)) / step
+
+    def correlate(centre: float) -> float:
+        low = int(round(centre)) - half
+        if low < 0 or low + len(template) > len(mixed):
+            return 0.0
+        return sum(a * b for a, b in zip(template, mixed[low:low + len(template)]))
+
+    def centres(shift: int, count: int | None = None):
+        position = first_zero + shift * rate / PILOT_HZ / 2 + bit / 2
+        produced = 0
+        while position + half < len(mixed) and (count is None or produced < count):
+            if position - half >= 0:
+                yield position
+                produced += 1
+            position += bit
+
+    best = max(range(2 * BIT_PILOT_CYCLES), key=lambda shift: sum(abs(correlate(c)) for c in centres(shift, 120)))
+    received = [1 if correlate(c) > 0 else 0 for c in centres(best)]
+    return [a ^ b for a, b in zip(received[1:], received)]
+
+
+def _word(bits, at: int) -> int:
+    value = 0
+    for bit in bits[at:at + 26]:
+        value = (value << 1) | bit
+    return value
+
+
+def _block(bits, at: int, name: str) -> int | None:
+    word = _word(bits, at)
+    information = word >> 10
+    return information if rds_checkword(information, OFFSETS[name]) == word & 0x3FF else None
+
+
+def rds_groups(bits) -> tuple[list[list[int]], int]:
+    """Finds the group boundary and returns the groups that check, and how many after it did not."""
+    start = None
+    for at in range(len(bits) - 207):
+        if all(_block(bits, at + 26 * i, name) is not None for i, name in enumerate("ABCDABCD")):
+            start = at
+            break
+    if start is None:
+        return [], 0
+    groups, bad = [], 0
+    for at in range(start, len(bits) - 103, 104):
+        group = [_block(bits, at + 26 * i, name) for i, name in enumerate("ABCD")]
+        if None in group:
+            bad += 1
+        else:
+            groups.append(group)
+    return groups, bad
+
+
+def rds_programme(groups) -> dict:
+    """PI, PTY, TP, PS and RadioText carried by the 0A and 2A groups."""
+    found = {"pi": None, "pty": None, "tp": None, "stereo": None, "ps": None, "radiotext": None}
+    name, text = {}, {}
+    for a, b, c, d in groups:
+        found.update(pi=a, tp=bool(b >> 10 & 1), pty=b >> 5 & 0x1F)
+        kind = b >> 11
+        if kind == 0:
+            segment = b & 3
+            name[segment] = bytes([d >> 8, d & 0xFF]).decode("ascii", "replace")
+            if segment == 3:
+                found["stereo"] = bool(b >> 2 & 1)
+        elif kind == 4:  # group type 2, version A
+            text[b & 0xF] = bytes([c >> 8, c & 0xFF, d >> 8, d & 0xFF]).decode("ascii", "replace")
+    if len(name) == 4:
+        found["ps"] = "".join(name[i] for i in range(4))
+    joined = ""
+    for segment in range(16):
+        if segment not in text:
+            break
+        joined += text[segment]
+        if "\r" in joined or segment == 15:
+            found["radiotext"] = joined.split("\r")[0]
+            break
+    return found

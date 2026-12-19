@@ -25,13 +25,13 @@
 
 ---
 
-**Stand:** Version 0.0.1 ist ein Grundgerüst. Vorhanden ist eine minimale Struktur mit ihren Tests; die unten beschriebenen Funktionen sind geplant. Nichts wurde auf echter Hardware erprobt.
+**Stand:** Version 0.0.1. Es gibt einen ersten Prototyp der Erzeugung, Stereo-MPX mit Pilotton und einfachem RDS, nur in der Simulation am PC gemessen. Nichts wurde auf echter Hardware erprobt.
 
 ## Überblick
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produktintegration. Sie enthält die MPX- und die RDS-Engine als Bibliotheken mit einem Python-Referenzmodell für Testvektoren. Bisher gibt es nur wenige Grundbausteine.
+Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produktintegration. Sie enthält die MPX- und die RDS-Engine als Bibliotheken mit einem Python-Referenzmodell und einem Analysator, der das Signal misst. Ein erster Prototyp erzeugt Stereo-MPX mit einfachem RDS und ist nur in der Simulation erprobt.
 
 ## Projektstatus
 
@@ -39,16 +39,16 @@ Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produ
 
 | Bereich | Stand | Bedeutung |
 |---|---|---|
-| Software | 🟠 | Minimales Grundgerüst; die geplanten Funktionen fehlen. |
-| Tests | 🟠 | Die Tests decken nur das Grundgerüst ab. |
+| Software | 🟠 | Prototyp: Stereo-MPX mit Pilotton und einfachem RDS. Noch ohne Abtastratenwandlung, Spitzenbegrenzer und vollständiges RDS. |
+| Tests | 🟠 | Unit-Tests und automatische Messungen an synthetischen Signalen; kein fremder Empfänger oder Messgerät. |
 | Hardware | 🔴 | Nichts lief auf echter Hardware. |
-| Dokumentation | 🟠 | Acht README und erste Notizen; wächst mit dem Code. |
+| Dokumentation | 🟠 | Acht README und Notizen zu Signalkette, Pegeln, Schnittstellen und simulierten Messungen. |
 
-## Geplanter Umfang
+## Was es tut
 
 - Portabler C++17-Kern ohne Plattformabhängigkeiten
-- MPX-Composite- und RDS-Engine für die Knoten
-- Python-Referenzmodell für Testvektoren
+- Stereo-MPX mit 19-kHz-Pilotton und einfachem RDS (Gruppen 0A und 2A), mit Schnittstelle für die Audioquelle
+- Python-Analysator, der Pilotton und Kanaltrennung misst und das RDS zurückliest
 
 ## Architektur
 
@@ -56,7 +56,7 @@ Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produ
   <img src="images/architecture.svg" alt="NEXUSWAVE-AUDIO-DSP - Architektur" width="100%">
 </p>
 
-Hauptbestandteile: Level meter, MPX composite, RDS checkword, Reference model.
+Hauptbestandteile: Level meter, Pre-emphasis and audio low-pass, Stereo MPX generator, RDS groups and modulator, Reference model and analyser.
 
 ## Aufbau des Repositorys
 

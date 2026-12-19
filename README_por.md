@@ -25,13 +25,13 @@
 
 ---
 
-**Ponto da situação:** a versão 0.0.1 é um esqueleto. O que existe é uma estrutura mínima com os seus testes; as funções descritas abaixo estão previstas. Nada foi experimentado em hardware real.
+**Ponto da situação:** versão 0.0.1. Existe um primeiro protótipo de geração, MPX estéreo com piloto e RDS básico, medido apenas em simulação num PC. Nada foi experimentado em hardware real.
 
 ## Resumo
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-O processamento de sinal partilhado pelos nós, separado da integração de cada produto. Contém os motores MPX e RDS como bibliotecas, com um modelo de referência em Python para gerar vetores de teste. Hoje só existem algumas peças básicas.
+O processamento de sinal partilhado pelos nós, separado da integração de cada produto. Contém os motores MPX e RDS como bibliotecas, com um modelo de referência e um analisador em Python que mede o sinal. Um primeiro protótipo gera MPX estéreo com RDS básico, experimentado apenas em simulação.
 
 ## Estado do projeto
 
@@ -39,16 +39,16 @@ O processamento de sinal partilhado pelos nós, separado da integração de cada
 
 | Área | Estado | O que significa aqui |
 |---|---|---|
-| Software | 🟠 | Esqueleto mínimo; as funções previstas não estão escritas. |
-| Testes | 🟠 | Os testes cobrem apenas o esqueleto. |
+| Software | 🟠 | Protótipo: MPX estéreo com piloto e RDS básico. Faltam a conversão de frequência de amostragem, o limitador de picos e o RDS completo. |
+| Testes | 🟠 | Testes unitários e medições automáticas com sinais sintéticos; sem recetor nem instrumento de terceiros. |
 | Hardware | 🔴 | Nada correu em hardware real. |
-| Documentação | 🟠 | Oito README e primeiras notas; crescerá com o código. |
+| Documentação | 🟠 | Oito README e notas sobre a cadeia, os níveis, as interfaces e as medições simuladas. |
 
-## Âmbito previsto
+## O que faz
 
 - Núcleo C++17 portátil sem dependências de plataforma
-- Motores de MPX composto e RDS usados pelos nós
-- Modelo de referência em Python para produzir vetores
+- MPX estéreo com piloto de 19 kHz e RDS básico (grupos 0A e 2A), com uma interface para a fonte de áudio
+- Analisador em Python que mede o piloto e a separação e volta a ler o RDS
 
 ## Arquitetura
 
@@ -56,7 +56,7 @@ O processamento de sinal partilhado pelos nós, separado da integração de cada
   <img src="images/architecture.svg" alt="NEXUSWAVE-AUDIO-DSP - Arquitetura" width="100%">
 </p>
 
-Partes principais: Level meter, MPX composite, RDS checkword, Reference model.
+Partes principais: Level meter, Pre-emphasis and audio low-pass, Stereo MPX generator, RDS groups and modulator, Reference model and analyser.
 
 ## Estrutura do repositório
 
