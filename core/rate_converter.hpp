@@ -1,4 +1,4 @@
-// NEXUSWAVE-AUDIO-DSP - sample rate conversion of a 44.1 or 48 kHz source up to the rate of the composite.
+// NEXUSWAVE-AUDIO-DSP - sample rate conversion of a 44.1, 48, 88.2 or 96 kHz source up to the rate of the composite.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 
 #pragma once
@@ -14,18 +14,22 @@
 namespace nexuswave::dsp {
 
 // Polyphase low-pass interpolator, linear phase. Flat up to 15 kHz; everything from half the input rate up, where the images
-// of the input start, is about 96 dB down. The position of each output sample is counted with integers, so any pair of
-// rates keeps its exact ratio however long it runs. It follows the nominal rates: it does not follow a second clock.
+// of the input start, is about 96 dB down, and from 24 kHz for the 88.2 and 96 kHz sources, so that their ultrasonic content
+// does not reach the pre-emphasis. The position of each output sample is counted with integers, so any pair of rates keeps its
+// exact ratio however long it runs. It follows the nominal rates: it does not follow a second clock.
 class RateConverter {
 public:
     static constexpr double kPassHz = 15000.0;
+    // Highest frequency where the stop band may start.
+    static constexpr double kHighestStopHz = 24000.0;
     static constexpr double kAttenuationDb = 96.0;
     // Filters tabulated between two input samples; the ones in between are interpolated in a straight line.
     static constexpr std::size_t kPhases = 512;
     static constexpr std::uint32_t kMaximumOutputRate = 768000;
 
     static bool rates_are_supported(std::uint32_t input_rate, std::uint32_t output_rate) {
-        return (input_rate == 44100 || input_rate == 48000) && output_rate >= input_rate && output_rate <= kMaximumOutputRate;
+        const bool input = input_rate == 44100 || input_rate == 48000 || input_rate == 88200 || input_rate == 96000;
+        return input && output_rate >= input_rate && output_rate <= kMaximumOutputRate;
     }
 
     // Designs the filter and restarts. Unsupported rates are refused and nothing changes. It allocates memory.
@@ -35,7 +39,7 @@ public:
         }
         constexpr double pi = 3.14159265358979323846;
         const double rate = static_cast<double>(input_rate);
-        const double stop = rate / 2.0;
+        const double stop = rate / 2.0 < kHighestStopHz ? rate / 2.0 : kHighestStopHz;
         length_ = kaiser_order(kAttenuationDb, 2.0 * pi * (stop - kPassHz) / rate);
         const double cutoff = (kPassHz + stop) / 2.0 / rate;
         const double half = static_cast<double>(length_) / 2.0;
@@ -155,7 +159,7 @@ private:
     std::uint64_t invalid_input_ = 0;
 };
 
-// Puts a source that runs at 44.1 or 48 kHz at the rate of the generator. A source already at that rate passes through.
+// Puts a source that runs at 44.1, 48, 88.2 or 96 kHz at the rate of the generator. A source already at that rate passes through.
 // It takes from the source only the frames it needs, so it adds no buffering beyond the delay of the filter.
 class RateConvertingSource : public AudioSource {
 public:

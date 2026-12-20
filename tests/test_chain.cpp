@@ -110,6 +110,9 @@ static void test_levels_stay_inside_full_scale() {
     MpxConfig config;
     config.pre_emphasis_us = 75.0;
     CHECK(generator.configure(config));
+    RdsIdentity identity;
+    identity.pi = 0xE123;
+    CHECK(generator.rds().set_identity(identity));
     generator.rds().set_radiotext("Level test");
     for (int i = 0; i < 100000; ++i) {
         const float tone = static_cast<float>(std::sin(2.0 * kPi * 12000.0 * i / 192000.0));
@@ -173,7 +176,50 @@ static void test_source_interface() {
     CHECK(highest > 0.07F);
 }
 
+// What a silent stereo generator sends besides its pilot, in the samples [from, to) counted from the last one generated.
+static double beside_the_pilot(MpxGenerator& generator, int from, int to) {
+    double highest = 0.0;
+    for (int i = from; i < to; ++i) {
+        const double pilot = generator.config().pilot_level * std::sin(2.0 * kPi * 19000.0 * i / 192000.0);
+        const double rest = std::fabs(generator.sample(0.0F, 0.0F) - pilot);
+        highest = rest > highest ? rest : highest;
+    }
+    return highest;
+}
+
+static void test_rds_waits_for_the_programme_identification() {
+    MpxGenerator generator;
+    generator.rds().set_ps("NEXUS");
+    generator.rds().set_radiotext("No identification yet");
+    CHECK(beside_the_pilot(generator, 0, 5000) < 1.0e-6);
+
+    // From the sample that follows the identification, part way through a bit period.
+    RdsIdentity identity;
+    identity.pi = 0xE123;
+    CHECK(generator.rds().set_identity(identity));
+    // The shaped symbol takes a few bit periods to reach its level.
+    CHECK(beside_the_pilot(generator, 5000, 5000 + 6 * 162) > 0.02);
+    beside_the_pilot(generator, 5000 + 6 * 162, 10000);
+
+    // Taken away, it goes quiet within a few bit periods of 162 samples each.
+    identity.pi = 0;
+    CHECK(generator.rds().set_identity(identity));
+    beside_the_pilot(generator, 10000, 10000 + 11 * 162);
+    CHECK(beside_the_pilot(generator, 10000 + 11 * 162, 20000) < 1.0e-6);
+}
+
+static void test_rds_starts_with_the_first_sample_when_the_data_is_there() {
+    MpxGenerator generator;
+    RdsIdentity identity;
+    identity.pi = 0xE123;
+    CHECK(generator.rds().set_identity(identity));
+    // The shaped symbol takes a few bit periods to reach its level.
+    CHECK(beside_the_pilot(generator, 0, 6 * 162) > 0.02);
+}
+
 int main() {
+    test_rds_waits_for_the_programme_identification();
+    test_rds_starts_with_the_first_sample_when_the_data_is_there();
     test_clock();
     test_pre_emphasis();
     test_low_pass();

@@ -3,10 +3,12 @@
 //
 // render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]
-//            [--ps-hex HEX] [--rt-hex HEX]
+//            [--ps-hex HEX] [--rt-hex HEX] [--pi-at S]
+//
+// --pi-at gives the programme identification of --pi only after S seconds, as a configuration that arrives late would.
 //
 // TEXT is UTF-8. --ps-hex and --rt-hex give the bytes of that UTF-8 in hexadecimal, for systems whose command line is not.
-// --source-rate runs the tones at 44100 or 48000 Hz and converts them; --converted writes the left channel as it leaves the
+// --source-rate runs the tones at 44100, 48000, 88200 or 96000 Hz and converts them; --converted writes the left channel as it leaves the
 // converter instead of the composite, to measure the conversion on its own.
 
 #include <cmath>
@@ -74,6 +76,7 @@ int main(int argc, char** argv) {
     double right = 0.0;
     std::uint32_t source_rate = 0;
     bool converted_only = false;
+    double pi_at = 0.0;
     for (int i = 2; i < argc; ++i) {
         const std::string name = argv[i];
         const int needed = name == "--left" || name == "--right" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" || name == "--converted" ? 0 : 1;
@@ -106,6 +109,8 @@ int main(int argc, char** argv) {
             config.rds_quadrature = false;
         } else if (name == "--pi") {
             identity.pi = static_cast<std::uint16_t>(std::strtoul(value, nullptr, 16));
+        } else if (name == "--pi-at") {
+            pi_at = std::atof(value);
         } else if (name == "--pty") {
             identity.pty = static_cast<std::uint8_t>(std::strtoul(value, nullptr, 10));
         } else if (name == "--ps") {
@@ -148,8 +153,22 @@ int main(int argc, char** argv) {
         for (std::size_t i = 0; i < frames.size(); ++i) {
             composite[i] = frames[i].left;
         }
-    } else if (!generator.render(source, composite.data(), composite.size())) {
-        return 1;
+    } else {
+        std::size_t late = pi_at > 0.0 ? static_cast<std::size_t>(pi_at * config.sample_rate) : 0;
+        late = late < composite.size() ? late : composite.size();
+        if (late > 0) {
+            const std::uint16_t pi = identity.pi;
+            identity.pi = 0;
+            generator.rds().set_identity(identity);
+            if (!generator.render(source, composite.data(), late)) {
+                return 1;
+            }
+            identity.pi = pi;
+            generator.rds().set_identity(identity);
+        }
+        if (!generator.render(source, composite.data() + late, composite.size() - late)) {
+            return 1;
+        }
     }
     std::FILE* file = std::fopen(argv[1], "wb");
     if (file == nullptr) {

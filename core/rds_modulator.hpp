@@ -60,10 +60,14 @@ public:
             at_ = 0;
         }
         differential_ = static_cast<std::uint8_t>(differential_ ^ bits_[at_++]);
-        for (std::size_t i = 0; i + 1 < symbols_.size(); ++i) {
-            symbols_[i] = symbols_[i + 1];
-        }
-        symbols_.back() = differential_ != 0 ? 1 : -1;
+        shift(differential_ != 0 ? 1 : -1);
+    }
+
+    // Takes an empty bit period instead: the group in progress is dropped and the signal dies away within 2 * kSpanBits + 1
+    // periods. The next call to next_bit() starts with a new group.
+    void next_idle() {
+        at_ = kRdsBitsPerGroup;
+        shift(0);
     }
 
     // Value at a position inside the current bit period, from 0 to 1.
@@ -80,6 +84,13 @@ public:
 
 private:
     static constexpr int kStepsPerBit = 512;
+
+    void shift(int symbol) {
+        for (std::size_t i = 0; i + 1 < symbols_.size(); ++i) {
+            symbols_[i] = symbols_[i + 1];
+        }
+        symbols_.back() = symbol;
+    }
 
     double lookup(double time) const {
         const double at = (time + kSpanBits + 0.5) * kStepsPerBit;

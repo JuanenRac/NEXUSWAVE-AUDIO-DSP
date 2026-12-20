@@ -63,6 +63,9 @@ public:
         return true;
     }
 
+    // True once a programme identification has been set. 0 means "not set": a generator sends no RDS without it.
+    bool has_identity() const { return identity_.pi != 0; }
+
     // Set by the generator, so that the decoder information says what is really on air.
     void set_stereo(bool stereo) { stereo_ = stereo; }
 

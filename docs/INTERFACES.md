@@ -6,11 +6,11 @@ For the programs that use the engines, among them the future IP-to-MPX node. The
 
 Implement `AudioSource` (`core/audio_source.hpp`):
 
-- `sample_rate()` must be the rate of the generator. For 44.1 and 48 kHz, wrap the source (below).
+- `sample_rate()` must be the rate of the generator. For 44.1, 48, 88.2 and 96 kHz, wrap the source (below).
 - `read(frames, count)` returns how many stereo frames it wrote, full scale -1 to 1, and must not block.
 - Decoding, jitter buffer, source supervision and redundancy stay inside the source.
 
-`RateConvertingSource converted(source, rate_of_the_generator)` (`core/rate_converter.hpp`) is an `AudioSource` that converts a 44.1 or 48 kHz source:
+`RateConvertingSource converted(source, rate_of_the_generator)` (`core/rate_converter.hpp`) is an `AudioSource` that converts a 44.1, 48, 88.2 or 96 kHz source. It follows the nominal rates only: a source with its own clock needs a buffer in front that absorbs the drift.
 
 - Keep the object for as long as the stream lasts: it holds the state that joins one block to the next.
 - `valid()` is false, and `sample_rate()` 0, for a pair of rates that is not supported.
@@ -30,6 +30,7 @@ Implement `AudioSource` (`core/audio_source.hpp`):
 
 - `MpxGenerator::configure(MpxConfig)` refuses an invalid configuration and keeps the previous one. It restarts the signal.
 - `MpxGenerator::rds()` gives the `RdsEncoder`: `set_identity`, `set_ps`, `set_radiotext`. A refused value keeps the previous one. Changes apply from the next group.
+- No RDS is sent without a programme identification (`RdsIdentity::pi` other than 0). It starts at the first sample generated once it is set.
 - PS and RadioText are given as UTF-8. The limits, 8 and 64, count characters, not bytes. Accented letters must be composed (NFC): a letter followed by a combining accent is refused.
 - Both setters take an optional `RdsTextError*` that says why a text was refused, and `rds_text_error_message` puts it into words.
 - The table is the basic one (G0) of IEC 62106. The dollar is in it; `^`, `` ` `` and `~` are not. Many cheap receivers show only capitals, digits, the space and a few signs.

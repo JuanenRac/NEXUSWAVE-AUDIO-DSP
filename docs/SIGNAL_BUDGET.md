@@ -8,7 +8,7 @@ An output of 1.0 stands for 75 kHz of peak deviation.
 | RDS on 57 kHz, peak | 2/75 (2 kHz) | 1/75 to 7.5/75 | IEC 62106 (2 kHz is the recommended value) |
 | Audio (M and S together) | what is left: 0.8833 | follows from the two above | |
 
-Without stereo there is no pilot; without RDS its share goes to the audio.
+Without stereo there is no pilot; with RDS turned off its share goes to the audio. With RDS turned on but no programme identification yet, nothing is sent on 57 kHz and the share stays reserved, so the audio level does not jump.
 
 The composite sample rate is 192000 Hz by default; 128000 to 768000 Hz are accepted. This default, the 9 % pilot and the 50 microseconds of pre-emphasis are working values of the prototype, not a product decision.
 

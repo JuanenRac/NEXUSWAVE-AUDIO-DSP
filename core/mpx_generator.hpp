@@ -67,18 +67,18 @@ public:
         modulator_ = RdsModulator();
         rds_.set_stereo(config.stereo);
         counters_ = MpxCounters{};
-        if (config.rds) {
-            modulator_.next_bit(rds_);
-        }
+        rds_on_air_ = false;
         return true;
     }
 
     const MpxConfig& config() const { return config_; }
     const MpxCounters& counters() const { return counters_; }
-    // Programme data of the RDS. Changes take effect from the next group.
+    // Programme data of the RDS. Changes take effect from the next group. No RDS is sent until a programme identification is
+    // set; the first group starts at the first sample generated after that.
     RdsEncoder& rds() { return rds_; }
 
-    // Share of the full deviation left to the audio after the pilot and the RDS.
+    // Share of the full deviation left to the audio after the pilot and the RDS. The share of the RDS stays reserved while it
+    // waits for a programme identification, so that the audio level does not jump when it starts.
     float audio_gain() const {
         return 1.0F - (config_.stereo ? config_.pilot_level : 0.0F) - (config_.rds ? config_.rds_level : 0.0F);
     }
@@ -99,12 +99,22 @@ public:
         } else {
             audio = gain * 0.5F * (filtered_left + filtered_right);
         }
+        if (config_.rds && !rds_on_air_ && rds_.has_identity()) {
+            modulator_.next_bit(rds_);
+            rds_on_air_ = true;
+        }
         if (config_.rds) {
             const double carrier = config_.rds_quadrature ? std::cos(3.0 * phase) : std::sin(3.0 * phase);
             added += config_.rds_level * static_cast<float>(modulator_.value(clock_.bit_position()) * carrier);
         }
         if (clock_.advance() && config_.rds) {
-            modulator_.next_bit(rds_);
+            // A programme identification taken away stops the RDS at the next bit period.
+            rds_on_air_ = rds_on_air_ && rds_.has_identity();
+            if (rds_on_air_) {
+                modulator_.next_bit(rds_);
+            } else {
+                modulator_.next_idle();
+            }
         }
         ++counters_.samples;
         if (std::fabs(audio + added) > counters_.peak) {
@@ -171,6 +181,7 @@ private:
     RdsEncoder rds_;
     RdsModulator modulator_;
     MpxCounters counters_{};
+    bool rds_on_air_ = false;
 };
 
 }  // namespace nexuswave::dsp
