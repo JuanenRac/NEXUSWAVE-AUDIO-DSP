@@ -1,5 +1,5 @@
 // NEXUSWAVE-AUDIO-DSP - writes the composite of synthetic tones to a file of 32-bit floats, for the measurements.
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
 // render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]

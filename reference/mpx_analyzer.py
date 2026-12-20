@@ -1,6 +1,6 @@
 """NEXUSWAVE-AUDIO-DSP - measures a composite signal: tones, pilot, stereo and the RDS data.
 
-Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 Written from the public standards (ITU-R BS.450, IEC 62106) and independent of the C++ generator, so that each one checks the
 other. Standard library only. An amplitude of 1.0 stands for 75 kHz of deviation.

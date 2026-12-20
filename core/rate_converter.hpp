@@ -1,5 +1,5 @@
 // NEXUSWAVE-AUDIO-DSP - sample rate conversion of a 44.1, 48, 88.2 or 96 kHz source up to the rate of the composite.
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #pragma once
 

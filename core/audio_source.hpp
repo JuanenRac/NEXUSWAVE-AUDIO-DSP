@@ -1,5 +1,5 @@
 // NEXUSWAVE-AUDIO-DSP - where the generator takes its audio from. A network receiver is one of the future sources.
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #pragma once
 

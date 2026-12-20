@@ -1,6 +1,6 @@
 """NEXUSWAVE-AUDIO-DSP - automatic measurements of the composite that the C++ generator writes (simulation on a PC).
 
-Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 Needs the program render_mpx, built with the host tests into build/tests. Without it the measurements are skipped, except in CI.
 """

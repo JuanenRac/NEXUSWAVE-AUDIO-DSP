@@ -1,5 +1,5 @@
 // NEXUSWAVE-AUDIO-DSP - RDS baseband: differential coding and shaped biphase symbols (IEC 62106).
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #pragma once
 

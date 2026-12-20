@@ -1,5 +1,5 @@
 // NEXUSWAVE-AUDIO-DSP - the one clock behind the 19 kHz pilot, the 38 and 57 kHz carriers and the RDS bit clock.
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #pragma once
 

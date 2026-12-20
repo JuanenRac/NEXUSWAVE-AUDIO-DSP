@@ -1,5 +1,5 @@
 // NEXUSWAVE-AUDIO-DSP - stereo composite sample (no pre-emphasis, no filtering).
-// Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #pragma once
 
