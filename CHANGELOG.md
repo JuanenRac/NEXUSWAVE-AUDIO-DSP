@@ -18,6 +18,7 @@
 
 ### Changed
 
+- The banner has the same composition as in the sister ecosystem: the emblem on the left, the name, the group and the technologies.
 - No RDS is sent until a programme identification is set, and the first group starts at the first sample generated after that. Taking the identification away stops the RDS.
 - The name and e-mail of the author are now in the file headers and in an author section of the README in the eight languages.
 - The project manifest states its level of evidence (`evidence`: `simulator`, the signal has been measured only in simulation on a PC; nothing has been tried on real hardware) and whether the repository depends on hardware (`hardware_bound`: `false`).
