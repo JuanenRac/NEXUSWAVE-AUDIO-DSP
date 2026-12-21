@@ -250,6 +250,116 @@ class RdsCharacterTest(MeasurementCase):
         self.assertIn("character 2 (U+005E) is not in the RDS character table", refused.exception.stderr)
 
 
+class LimiterTest(MeasurementCase):
+    """The peak limiter of the audio part, on synthetic signals: the pilot, the 38 kHz and the 57 kHz must keep their level."""
+
+    LOUD = ("--left", 15000, 1, "--right", 400, -1, "--limiter", "on")
+
+    def test_loud_audio_stays_inside_the_deviation_without_clipping(self):
+        samples = self.render(*self.LOUD, "--pi", "E123")
+        report("limiter_peak_before_limit", 100 * float(self.counters["peak"]), "% of 75 kHz")
+        report("limiter_lowest_gain", float(self.counters["limiter_lowest_gain"]), "of 1")
+        report("limiter_reduced_samples", 100 * float(self.counters["limiter_reduced"]) / len(samples), "% of the samples")
+        self.assertLessEqual(max(map(abs, samples)), 1.0 + 1e-6)
+        self.assertGreater(float(self.counters["peak"]), 1.0)
+        self.assertGreater(int(self.counters["limiter_reduced"]), 0)
+        self.assertEqual(int(self.counters["limiter_clipped"]), 0)
+        self.assertEqual(int(self.counters["audio_limited"]), 0)
+
+    def test_pilot_keeps_its_level_under_loud_audio(self):
+        samples = self.render(*self.LOUD, "--pi", "E123")
+        level, _, frequency = analyzer.pilot(samples, self.rate, SETTLE)
+        report("limiter_loud_pilot_level", 100 * level, "% of 75 kHz")
+        report("limiter_loud_pilot_frequency_error", frequency - 19000, "Hz")
+        self.assertAlmostEqual(level, PILOT, delta=0.002)
+        self.assertLess(abs(frequency - 19000), 0.01)
+
+    def test_rds_is_read_back_under_loud_audio(self):
+        samples = self.render(*self.LOUD, "--pi", "E123", "--pty", 10, "--ps", "NEXUS FM", "--rt", RdsTest.TEXT, seconds=2.6)
+        self.assertLessEqual(max(map(abs, samples)), 1.0 + 1e-6)
+        _, phase, _ = analyzer.pilot(samples, self.rate, SETTLE)
+        groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, phase, True))
+        report("limiter_loud_rds_groups_decoded", len(groups), "groups")
+        report("limiter_loud_rds_groups_with_errors", bad, "groups")
+        self.assertGreaterEqual(len(groups), 24)
+        self.assertEqual(bad, 0)
+        self.assertEqual(analyzer.rds_programme(groups)["ps"], "NEXUS FM")
+
+    def test_quiet_audio_is_not_touched(self):
+        for side in ("--left", "--right"):
+            samples = self.render(side, 1000, 0.5, "--pre-emphasis", 0, "--limiter", "on", "--pi", "E123")
+            _, phase, _ = analyzer.pilot(samples, self.rate, SETTLE)
+            left, right = analyzer.stereo_levels(samples, self.rate, 1000, SETTLE, phase, AUDIO)
+            wanted, other = (left, right) if side == "--left" else (right, left)
+            separation = analyzer.decibels(wanted / other)
+            report(f"limiter_quiet_separation{side[1:]}_1000_Hz", separation, "dB")
+            self.assertAlmostEqual(wanted, 0.5, delta=0.003)
+            self.assertGreater(separation, 60)
+            self.assertEqual(int(self.counters["limiter_reduced"]), 0)
+
+    def test_quiet_audio_is_the_same_signal_delayed(self):
+        options = ("--left", 1000, 0.3, "--right", 5000, 0.2, "--pi", "E123", "--ps", "NEXUS FM")
+        plain = self.render(*options, seconds=0.3)
+        delay_off = int(self.counters["delay"])
+        limited = self.render(*options, "--limiter", "on", seconds=0.3)
+        delay = int(self.counters["delay"]) - delay_off
+        self.assertEqual(delay, 192)
+        self.assertEqual(limited[delay:], plain[:len(plain) - delay])
+
+    def test_a_steady_loud_tone_gets_no_new_products(self):
+        # The gain of a steady tone settles at a constant: nothing should appear on 19, 38 or 57 kHz.
+        options = ("--left", 15000, 1, "--right", 15000, 1, "--mono", "--no-rds")
+        limited = self.render(*options, "--limiter", "on")[SETTLE:]
+        tone = analyzer.level(limited, self.rate, 15000)
+        worst = -200.0
+        for frequency in (19000, 30000, 38000, 45000, 57000):
+            worst = max(worst, analyzer.decibels(analyzer.level(limited, self.rate, frequency) / tone))
+        report("limiter_steady_tone_strongest_product", worst, "dB")
+        self.assertLess(worst, -60)
+        self.assertLessEqual(max(map(abs, limited)), 1.0 + 1e-6)
+
+    def test_the_ceiling_setting_lowers_the_audio_peak(self):
+        samples = self.render("--left", 1000, 1, "--right", 1000, 1, "--mono", "--no-rds", "--pre-emphasis", 0,
+                              "--limiter", "on", "--limiter-ceiling", 0.5)[SETTLE:]
+        peak = max(map(abs, samples))
+        report("limiter_ceiling_half_audio_peak", 100 * peak, "% of 75 kHz")
+        self.assertLessEqual(peak, 0.5 + 1e-6)
+
+
+class ConfigFileTest(MeasurementCase):
+    """The settings come from the file of the project, not from the code."""
+
+    CONFIG = ROOT / "config" / "mpx.conf"
+
+    def test_the_file_of_the_project_is_the_default(self):
+        options = ("--left", 15000, 1, "--right", 400, -1, "--pi", "E123", "--seconds", 0.2)
+        plain = self.render(*options)
+        configured = self.render("--config", self.CONFIG, *options)
+        self.assertEqual(plain, configured)
+        self.assertEqual(int(self.counters["limiter_reduced"]), 0)
+
+    def test_a_file_turns_the_limiter_on(self):
+        options = ("--left", 15000, 1, "--right", 400, -1, "--pi", "E123", "--seconds", 0.2)
+        by_option = self.render("--limiter", "on", "--limiter-attack", 2, *options)
+        path = Path(self.folder.name) / "loud.conf"
+        path.write_text("# test\nlimiter = on\nlimiter_attack_ms = 2.0   # comment\n", encoding="utf-8")
+        by_file = self.render("--config", path, *options)
+        self.assertEqual(by_option, by_file)
+        self.assertGreater(int(self.counters["limiter_reduced"]), 0)
+
+    def test_a_bad_file_is_refused(self):
+        path = Path(self.folder.name) / "bad.conf"
+        for text in ("limiter = maybe\n", "limiter_speed = 3\n", "limiter\n", "limiter_release_ms = 1\n"):
+            path.write_text(text, encoding="utf-8")
+            with self.assertRaises(subprocess.CalledProcessError, msg=text):
+                self.render("--config", path)
+
+    def test_the_file_documents_every_setting_of_the_limiter(self):
+        text = self.CONFIG.read_text(encoding="utf-8")
+        for key in ("limiter", "limiter_ceiling", "limiter_attack_ms", "limiter_release_ms"):
+            self.assertRegex(text, rf"(?m)^{key} = ", key)
+
+
 class OtherRateTest(MeasurementCase):
     rate = 228000
 

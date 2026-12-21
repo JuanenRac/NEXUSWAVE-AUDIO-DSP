@@ -42,8 +42,24 @@ The composite made from a converted source:
 
 The C++ test (`tests/test_rate.cpp`) compares the converted sine with the ideal one, sample by sample, from 100 Hz to 15 kHz at 192000, 228000, 128001 and 768000 Hz: the largest difference is below -93 dB of the tone for all four source rates. After 60 s it is below -100 dB at 1 kHz (44.1 and 88.2 kHz), and the number of input frames taken is exactly 60 times the input rate. Blocks of 1 to 20000 frames give the same bits.
 
+## Peak limiter
+
+Synthetic signals through `render_mpx --limiter on` (`LimiterTest` and `ConfigFileTest` in `tests/test_measurements.py`; the C++ checks are in `tests/test_limiter.cpp`). Each figure is printed as a `MEASURED limiter_...` line when the tests run; they are checked against these limits:
+
+| Quantity | Limit checked |
+|---|---|
+| Full scale at 15 kHz and 400 Hz in opposite phase, 50 microseconds: highest composite value | not over 75 kHz of deviation, with no sample clipped by the limiter or by the clip behind it |
+| Same signal: pilot level | 9 % within 0.002 |
+| Same signal: RDS read back by the analyser, 2.6 s | 24 groups or more, 0 with errors |
+| Audio below the ceiling: composite | the same samples as with the limiter off, delayed by the attack time (192 samples) |
+| Stereo separation of a half-scale tone with the limiter on, 1 kHz | more than 60 dB |
+| Steady full-scale 15 kHz tone: strongest product on 19, 30, 38, 45 and 57 kHz | below -60 dB of the tone |
+
+The C++ tests also check that the ceiling holds for noise and bursts at 128000, 192000, 228000 and 768000 Hz, with ceilings of 0.5, 0.8 and 1 and attack times of 0.2, 1 and 5 ms; that the pilot and the RDS are the same samples with or without loud audio; and that the gain comes back after a loud passage.
+
 ## Limits of these figures
 
+- The peak limiter is measured on a few synthetic signals. Its effect on how music sounds, and the products it adds on programme material, have not been measured or listened to.
 - The converter is measured between nominal rates. The drift between two real clocks is not part of this library: the buffer of the receiving node handles it.
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.

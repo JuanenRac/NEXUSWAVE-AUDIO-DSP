@@ -3,8 +3,10 @@
 //
 // render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]
-//            [--ps-hex HEX] [--rt-hex HEX] [--pi-at S]
+//            [--ps-hex HEX] [--rt-hex HEX] [--pi-at S] [--config FILE] [--limiter on|off] [--limiter-ceiling F]
+//            [--limiter-attack MS] [--limiter-release MS]
 //
+// --config reads the settings of the generator from a file (config/mpx.conf is the one of the project); the options after it win.
 // --pi-at gives the programme identification of --pi only after S seconds, as a configuration that arrives late would.
 //
 // TEXT is UTF-8. --ps-hex and --rt-hex give the bytes of that UTF-8 in hexadecimal, for systems whose command line is not.
@@ -14,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -49,6 +52,55 @@ private:
     double right_;
     unsigned long long at_ = 0;
 };
+
+// One setting of the configuration file or of the command line. Returns false for an unknown key or a value that is not understood.
+bool apply_setting(MpxConfig& config, const std::string& key, const std::string& value) {
+    if (key == "limiter") {
+        if (value != "on" && value != "off") {
+            return false;
+        }
+        config.limiter.enabled = value == "on";
+    } else if (key == "limiter_ceiling") {
+        config.limiter.ceiling = static_cast<float>(std::atof(value.c_str()));
+    } else if (key == "limiter_attack_ms") {
+        config.limiter.attack_ms = static_cast<float>(std::atof(value.c_str()));
+    } else if (key == "limiter_release_ms") {
+        config.limiter.release_ms = static_cast<float>(std::atof(value.c_str()));
+    } else {
+        return false;
+    }
+    return true;
+}
+
+std::string trimmed(const std::string& text) {
+    const std::size_t first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) {
+        return "";
+    }
+    return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+}
+
+// Lines of the form key = value; # starts a comment.
+bool read_config_file(MpxConfig& config, const char* path) {
+    std::ifstream file(path);
+    if (!file) {
+        std::fprintf(stderr, "render_mpx: cannot read %s\n", path);
+        return false;
+    }
+    std::string line;
+    while (std::getline(file, line)) {
+        line = trimmed(line.substr(0, line.find('#')));
+        if (line.empty()) {
+            continue;
+        }
+        const std::size_t equals = line.find('=');
+        if (equals == std::string::npos || !apply_setting(config, trimmed(line.substr(0, equals)), trimmed(line.substr(equals + 1)))) {
+            std::fprintf(stderr, "render_mpx: %s: cannot use \"%s\"\n", path, line.c_str());
+            return false;
+        }
+    }
+    return true;
+}
 
 std::string from_hex(const std::string& hex) {
     std::string bytes;
@@ -99,6 +151,17 @@ int main(int argc, char** argv) {
         } else if (name == "--right") {
             right_hz = std::atof(value);
             right = std::atof(argv[i + 2]);
+        } else if (name == "--config") {
+            if (!read_config_file(config, value)) {
+                return 2;
+            }
+        } else if (name == "--limiter" || name == "--limiter-ceiling" || name == "--limiter-attack" || name == "--limiter-release") {
+            const std::string key = name == "--limiter" ? "limiter" : name == "--limiter-ceiling" ? "limiter_ceiling"
+                                    : name == "--limiter-attack" ? "limiter_attack_ms" : "limiter_release_ms";
+            if (!apply_setting(config, key, value)) {
+                std::fprintf(stderr, "render_mpx: %s does not understand %s\n", name.c_str(), value);
+                return 2;
+            }
         } else if (name == "--pre-emphasis") {
             config.pre_emphasis_us = std::atof(value);
         } else if (name == "--mono") {
@@ -178,8 +241,10 @@ int main(int argc, char** argv) {
     const bool written = std::fwrite(composite.data(), sizeof(float), composite.size(), file) == composite.size();
     const bool closed = std::fclose(file) == 0;
     const MpxCounters& counters = generator.counters();
-    std::printf("samples=%llu audio_clipped=%llu audio_limited=%llu delay=%zu peak=%.6f\n",
+    std::printf("samples=%llu audio_clipped=%llu audio_limited=%llu delay=%zu peak=%.6f limiter_reduced=%llu limiter_clipped=%llu limiter_lowest_gain=%.6f\n",
                 static_cast<unsigned long long>(counters.samples), static_cast<unsigned long long>(counters.audio_clipped),
-                static_cast<unsigned long long>(counters.audio_limited), generator.audio_delay(), static_cast<double>(counters.peak));
+                static_cast<unsigned long long>(counters.audio_limited), generator.audio_delay(), static_cast<double>(counters.peak),
+                static_cast<unsigned long long>(counters.limiter_reduced), static_cast<unsigned long long>(counters.limiter_clipped),
+                static_cast<double>(counters.limiter_lowest_gain));
     return written && closed ? 0 : 1;
 }

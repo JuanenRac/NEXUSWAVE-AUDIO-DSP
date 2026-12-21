@@ -10,6 +10,7 @@
 #include "audio_source.hpp"
 #include "lowpass.hpp"
 #include "mpx.hpp"
+#include "peak_limiter.hpp"
 #include "pilot_clock.hpp"
 #include "preemphasis.hpp"
 #include "rds_groups.hpp"
@@ -25,6 +26,7 @@ struct MpxConfig {
     bool stereo = true;
     bool rds = true;
     bool rds_quadrature = true;         // IEC 62106: in quadrature with, or in phase with, the third harmonic of the pilot
+    LimiterConfig limiter{};            // peak limiter of the audio part; off by default
 };
 
 // Lowest rate that holds the whole composite (57 kHz plus 2.4 kHz of RDS) with room for the output filter.
@@ -36,7 +38,7 @@ inline bool mpx_config_is_valid(const MpxConfig& config) {
     const bool emphasis = config.pre_emphasis_us == 0.0 || config.pre_emphasis_us == 50.0 || config.pre_emphasis_us == 75.0;
     const bool pilot = config.pilot_level >= 0.08F && config.pilot_level <= 0.10F;
     const bool data = config.rds_level >= 1.0F / 75.0F && config.rds_level <= 7.5F / 75.0F;
-    return rate && emphasis && pilot && data;
+    return rate && emphasis && pilot && data && limiter_config_is_valid(config.limiter);
 }
 
 struct MpxCounters {
@@ -45,6 +47,9 @@ struct MpxCounters {
     std::uint64_t audio_limited = 0;      // the audio part of the composite went over its share (overshoot of the filter)
     std::uint64_t invalid_input = 0;      // samples that were not finite numbers, taken as silence
     std::uint64_t underrun = 0;           // frames that the source did not deliver, taken as silence
+    std::uint64_t limiter_reduced = 0;    // samples for which the peak limiter lowered the gain
+    std::uint64_t limiter_clipped = 0;    // samples the limiter could not bring under its ceiling (should stay at zero)
+    float limiter_lowest_gain = 1.0F;     // lowest gain the limiter applied
     float peak = 0.0F;                    // highest composite value there would have been without that limit
 };
 
@@ -65,6 +70,7 @@ public:
         left_filter_.configure(rate);
         right_filter_.configure(rate);
         modulator_ = RdsModulator();
+        limiter_.configure(config.limiter, audio_gain(), rate);
         rds_.set_stereo(config.stereo);
         counters_ = MpxCounters{};
         rds_on_air_ = false;
@@ -84,7 +90,8 @@ public:
     }
 
     // Samples by which the audio comes out behind the input.
-    std::size_t audio_delay() const { return left_filter_.delay(); }
+    // With the limiter on, the whole composite (audio, pilot and RDS) comes out the same number of samples later, so they stay aligned.
+    std::size_t audio_delay() const { return left_filter_.delay() + (config_.limiter.enabled ? limiter_.delay() : 0); }
 
     float sample(float left, float right) {
         const float filtered_left = left_filter_.process(limit(left_emphasis_.process(finite(left))));
@@ -119,6 +126,12 @@ public:
         ++counters_.samples;
         if (std::fabs(audio + added) > counters_.peak) {
             counters_.peak = std::fabs(audio + added);
+        }
+        if (config_.limiter.enabled) {
+            audio = limiter_.process(audio, added, added);
+            counters_.limiter_reduced = limiter_.reduced_samples();
+            counters_.limiter_clipped = limiter_.clipped_samples();
+            counters_.limiter_lowest_gain = limiter_.lowest_gain();
         }
         if (audio > gain || audio < -gain) {
             ++counters_.audio_limited;
@@ -180,6 +193,7 @@ private:
     AudioLowPass right_filter_;
     RdsEncoder rds_;
     RdsModulator modulator_;
+    PeakLimiter limiter_;
     MpxCounters counters_{};
     bool rds_on_air_ = false;
 };
