@@ -4,6 +4,12 @@
 
 ### Added
 
+- Look-ahead peak limiter of the audio part of the composite (`core/peak_limiter.hpp`, `MpxConfig::limiter`): the gain comes down ahead of a peak and back with a release, so the audio never passes its ceiling (by default the 75 kHz of deviation) without clipping it. The pilot and the RDS are not touched and keep their level; the whole composite is delayed by the attack time so they stay aligned. Off by default; below the ceiling the signal is the same, bit for bit, delayed.
+- `config/mpx.conf`: the limiter settings (`limiter`, `limiter_ceiling`, `limiter_attack_ms`, `limiter_release_ms`) live in the project configuration file, with their ranges, and `render_mpx` reads it with `--config` (and takes the same settings as options). An out-of-range value is refused.
+- Counters of the limiter (`limiter_reduced`, `limiter_lowest_gain`, `limiter_clipped`) in `MpxCounters` and in the output of `render_mpx`.
+- Tests of the limiter: ceiling at several rates, ceilings and attack times, noise and bursts, gain that comes back, a signal below the ceiling identical to the unlimited one delayed, pilot and RDS identical with loud audio (`tests/test_limiter.cpp`), and measurements on synthetic signals of the pilot, the stereo separation, the RDS read back and the products of the limiter (`LimiterTest`, `ConfigFileTest`).
+- Notes on the limiter in `docs/` (pipeline, interfaces, measurements, signal budget).
+
 - First generation prototype: a stereo MPX generator with 50 or 75 microsecond pre-emphasis, a 15 kHz audio low-pass, the 19 kHz pilot and the 38 kHz side band, at a configurable composite rate (192 kHz by default).
 - Basic RDS: groups 0A (programme name) and 2A (RadioText), differential coding, shaped biphase symbols and the 57 kHz subcarrier locked to the pilot.
 - The whole basic RDS character set (IEC 62106, table E.1) in PS and RadioText, with accented letters and ñ, from UTF-8 text. A refused text says why (`RdsTextError`).

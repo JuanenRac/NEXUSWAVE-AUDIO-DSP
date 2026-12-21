@@ -7,8 +7,9 @@ One composite sample is built from one stereo frame, at the composite sample rat
 3. Limit of each channel to full scale, counted.
 4. Low-pass: flat up to 15 kHz, about 70 dB down from 19 kHz, linear phase (`core/lowpass.hpp`).
 5. Stereo matrix: M = (L+R)/2 in the base band and S = (L-R)/2 on a suppressed 38 kHz carrier.
-6. Limit of the audio part to its share of the deviation, counted. The pilot and the RDS are added after it, so it never distorts them.
-7. 19 kHz pilot, and the RDS signal on 57 kHz.
+6. Peak limiter of the audio part (optional, off by default, see below).
+7. Limit of the audio part to its share of the deviation, counted. The pilot and the RDS are added after it, so it never distorts them.
+8. 19 kHz pilot, and the RDS signal on 57 kHz.
 
 The pilot, the 38 kHz and 57 kHz carriers and the RDS bit clock come from one integer counter (`core/pilot_clock.hpp`), so their relation does not drift.
 
@@ -26,6 +27,17 @@ The 38 kHz carrier crosses zero going up each time the pilot crosses zero. The 5
 - The result does not depend on the size of the blocks asked or delivered. A source that runs out leaves the converter where it was.
 - Peaks between two input samples can go a little over full scale; the generator counts and limits them as any other.
 
+## Peak limiter
+
+`core/peak_limiter.hpp`, set in `MpxConfig::limiter` and, for the programs of the project, in `config/mpx.conf` (`limiter`, `limiter_ceiling`, `limiter_attack_ms`, `limiter_release_ms`; the ranges are in that file). It is off by default: the audio part is then only clipped to its share, as before.
+
+- It acts on the audio part of the composite (sum, 38 kHz side band) and on nothing else. The pilot and the RDS are added after it and never get a gain, so they keep their level and their frequency.
+- Look-ahead: the smallest gain needed in the last attack time (1 ms by default, 192 samples at 192 kHz), averaged over the same time, so the gain comes down in a ramp and is already at its value when the peak arrives. A one-pole release (50 ms by default) lets it come back. Every sample is multiplied by a gain at most equal to the one it needs, so the ceiling holds by construction; the clip of step 7 stays behind it as a safety net and a counter (`limiter_clipped`) says if it was ever needed.
+- The ceiling is a fraction of the share left to the audio (1 by default: the composite never passes 75 kHz). Under it the gain is exactly 1 and the signal is the same one, bit for bit, delayed.
+- Delay: the attack time. The whole composite, with the pilot and the RDS, is delayed by it, so the 38 kHz carrier, the pilot and the RDS keep their phase relation. `audio_delay()` includes it.
+- Counters: `limiter_reduced` (samples with a gain below 1), `limiter_lowest_gain`, `limiter_clipped`.
+- The shorter the attack, the faster the gain moves and the more products it adds on the audio; the longer, the more delay.
+
 ## Clocks that drift
 
 The converter works between the nominal rates, and so does the rest of this library: the same input gives the same output. A source whose clock runs apart from the clock of the output is corrected in front of it, in the buffer of the node that receives the audio (NEXUSWAVE-NODE-IP-MPX), not here. That buffer hands out audio at the nominal rate of the source, paced by the clock of the output.
@@ -42,7 +54,7 @@ The converter works between the nominal rates, and so does the rest of this libr
 ## Not written yet
 
 - Other source rates, such as 176.4 kHz.
-- A look-ahead peak limiter or any other dynamic processing. The two limits above are plain clipping and add distortion and out-of-band products.
+- Any other dynamic processing (compressor, multiband). Without the peak limiter on, the two limits above are plain clipping and add distortion and out-of-band products.
 - Composite output filter and everything analogue.
 - The rest of RDS: clock time, alternative frequencies, ECC, traffic announcements from data, the other code tables and enhanced RadioText, more profiles.
 
