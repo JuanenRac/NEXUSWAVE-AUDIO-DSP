@@ -44,7 +44,7 @@ The C++ test (`tests/test_rate.cpp`) compares the converted sine with the ideal 
 
 ## Peak limiter
 
-Synthetic signals through `render_mpx --limiter on` (`LimiterTest` and `ConfigFileTest` in `tests/test_measurements.py`; the C++ checks are in `tests/test_limiter.cpp`). Each figure is printed as a `MEASURED limiter_...` line when the tests run; they are checked against these limits:
+Synthetic signals through `render_mpx --limiter on` (`LimiterTest` and `ConfigFileTest` in `tests/test_measurements.py`; the C++ checks are in `tests/test_limiter.cpp`). Each figure is printed as a `MEASURED limiter_...` line when the tests run. Results of the full-scale signal below: peak before the limiter 119 % of 75 kHz, lowest gain 0.79, pilot 8.999 %, 28 RDS groups read back with 0 errors, strongest product of the steady tone -112 dB, separation of a half-scale tone 112 dB (left) and 117 dB (right). They are checked against these limits:
 
 | Quantity | Limit checked |
 |---|---|
