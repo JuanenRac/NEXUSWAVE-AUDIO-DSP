@@ -2,7 +2,9 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "../core/mpx_generator.hpp"
@@ -243,6 +245,166 @@ static void test_mono_and_a_new_configuration() {
     CHECK(generator.sample(0.0F, 0.0F) == 0.0F);
 }
 
+static void test_limits_of_the_configuration_are_inclusive() {
+    LimiterConfig config;
+    for (const float ceiling : {0.5F, 1.0F}) {
+        config.ceiling = ceiling;
+        CHECK(limiter_config_is_valid(config));
+    }
+    config = LimiterConfig{};
+    for (const float attack : {0.2F, 5.0F}) {
+        config.attack_ms = attack;
+        CHECK(limiter_config_is_valid(config));
+    }
+    config = LimiterConfig{};
+    for (const float release : {10.0F, 1000.0F}) {
+        config.release_ms = release;
+        CHECK(limiter_config_is_valid(config));
+    }
+}
+
+static void test_not_a_number_is_refused() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    LimiterConfig config;
+    config.ceiling = nan;
+    CHECK(!limiter_config_is_valid(config));
+    config = LimiterConfig{};
+    config.attack_ms = nan;
+    CHECK(!limiter_config_is_valid(config));
+    config = LimiterConfig{};
+    config.release_ms = nan;
+    CHECK(!limiter_config_is_valid(config));
+}
+
+static void test_delay_follows_the_attack_time() {
+    LimiterConfig config;
+    config.enabled = true;
+    PeakLimiter limiter;
+    config.attack_ms = 1.0F;
+    limiter.configure(config, 1.0F, 192000.0);
+    CHECK(limiter.delay() == 192);
+    config.attack_ms = 0.2F;
+    limiter.configure(config, 1.0F, 128000.0);
+    CHECK(limiter.delay() == 26);  // 25.6 samples, rounded
+    limiter.configure(config, 1.0F, 192000.0);
+    CHECK(limiter.delay() == 38);  // 38.4 samples, rounded
+    config.attack_ms = 5.0F;
+    limiter.configure(config, 1.0F, 228000.0);
+    CHECK(limiter.delay() == 1140);
+    config.attack_ms = 1.0F;
+    limiter.configure(config, 1.0F, 100.0);  // a tenth of a sample: never less than one
+    CHECK(limiter.delay() == 1);
+}
+
+static void test_silence_stays_silence() {
+    LimiterConfig config;
+    config.enabled = true;
+    PeakLimiter limiter;
+    limiter.configure(config, 1.0F, 192000.0);
+    for (int i = 0; i < 2000; ++i) {
+        float side = 1.0F;
+        CHECK(limiter.process(0.0F, 0.0F, side) == 0.0F);
+        CHECK(side == 0.0F);
+    }
+    CHECK(limiter.reduced_samples() == 0);
+    CHECK(limiter.clipped_samples() == 0);
+    CHECK(limiter.lowest_gain() == 1.0F);
+}
+
+static void test_negative_peaks_are_limited_like_positive_ones() {
+    LimiterConfig config;
+    config.enabled = true;
+    PeakLimiter positive;
+    PeakLimiter negative;
+    positive.configure(config, 1.0F, 192000.0);
+    negative.configure(config, 1.0F, 192000.0);
+    for (int i = 0; i < 5000; ++i) {
+        float side = 0.0F;
+        const float up = positive.process(i < 1000 ? 0.25F : 2.0F, 0.0F, side);
+        const float down = negative.process(i < 1000 ? -0.25F : -2.0F, 0.0F, side);
+        CHECK(down == -up);
+        CHECK(std::fabs(down) <= 1.0F);
+    }
+    CHECK(positive.clipped_samples() == 0);
+    CHECK(negative.clipped_samples() == 0);
+    CHECK(positive.lowest_gain() == negative.lowest_gain());
+}
+
+static void test_a_single_spike_comes_out_at_the_ceiling() {
+    LimiterConfig config;
+    config.enabled = true;
+    PeakLimiter limiter;
+    limiter.configure(config, 1.0F, 192000.0);
+    const std::size_t delay = limiter.delay();
+    CHECK(delay == 192);
+    float highest = 0.0F;
+    float at_spike = 0.0F;
+    for (std::size_t i = 0; i < 3000; ++i) {
+        float side = 0.0F;
+        const float output = limiter.process(i == 1000 ? 4.0F : 0.0F, 0.0F, side);
+        highest = std::fabs(output) > highest ? std::fabs(output) : highest;
+        if (i == 1000 + delay) {
+            at_spike = output;
+        }
+    }
+    CHECK(at_spike > 0.99F && at_spike <= 1.0F);  // 4.0 times a gain of 0.25
+    CHECK(highest == at_spike);
+    CHECK(limiter.clipped_samples() == 0);
+    CHECK(limiter.reduced_samples() > 0);
+}
+
+static void test_the_configured_ceiling_is_a_share_of_the_given_one() {
+    LimiterConfig config;
+    config.enabled = true;
+    config.ceiling = 0.5F;
+    PeakLimiter limiter;
+    limiter.configure(config, 0.8F, 192000.0);
+    float last = 0.0F;
+    for (int i = 0; i < 20000; ++i) {
+        float side = 0.0F;
+        last = limiter.process(2.0F, 0.0F, side);
+        CHECK(last <= 0.8F * 0.5F);
+    }
+    CHECK(last > 0.39F);
+    CHECK(limiter.clipped_samples() == 0);
+}
+
+static void test_side_signal_is_untouched_while_the_gain_is_down() {
+    LimiterConfig config;
+    config.enabled = true;
+    PeakLimiter limiter;
+    limiter.configure(config, 1.0F, 192000.0);
+    const std::size_t delay = limiter.delay();
+    std::vector<float> sent;
+    for (std::size_t i = 0; i < 3000; ++i) {
+        const float side_in = 0.001F * static_cast<float>(i % 100);
+        sent.push_back(side_in);
+        float side_out = -1.0F;
+        limiter.process(3.0F, side_in, side_out);
+        CHECK(side_out == (i < delay ? 0.0F : sent[i - delay]));
+    }
+    CHECK(limiter.lowest_gain() < 0.34F);
+}
+
+static void test_configure_again_clears_the_state() {
+    LimiterConfig config;
+    config.enabled = true;
+    PeakLimiter limiter;
+    limiter.configure(config, 1.0F, 192000.0);
+    for (int i = 0; i < 3000; ++i) {
+        float side = 0.0F;
+        limiter.process(3.0F, 0.5F, side);
+    }
+    CHECK(limiter.reduced_samples() > 0);
+    CHECK(limiter.lowest_gain() < 1.0F);
+    limiter.configure(config, 1.0F, 192000.0);
+    CHECK(limiter.reduced_samples() == 0);
+    CHECK(limiter.clipped_samples() == 0);
+    CHECK(limiter.lowest_gain() == 1.0F);
+    float side = -1.0F;
+    CHECK(limiter.process(0.5F, 0.25F, side) == 0.0F);  // the delay line starts empty
+    CHECK(side == 0.0F);
+}
 int main() {
     test_configuration_is_checked();
     test_the_ceiling_is_a_promise();
@@ -251,5 +413,14 @@ int main() {
     test_quiet_audio_is_the_same_signal_delayed();
     test_loud_audio_never_passes_75_khz_and_leaves_the_pilot_and_the_rds_alone();
     test_mono_and_a_new_configuration();
+    test_limits_of_the_configuration_are_inclusive();
+    test_not_a_number_is_refused();
+    test_delay_follows_the_attack_time();
+    test_silence_stays_silence();
+    test_negative_peaks_are_limited_like_positive_ones();
+    test_a_single_spike_comes_out_at_the_ceiling();
+    test_the_configured_ceiling_is_a_share_of_the_given_one();
+    test_side_signal_is_untouched_while_the_gain_is_down();
+    test_configure_again_clears_the_state();
     return check_result();
 }

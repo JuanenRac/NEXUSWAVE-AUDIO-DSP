@@ -217,6 +217,70 @@ static void test_rds_starts_with_the_first_sample_when_the_data_is_there() {
     CHECK(beside_the_pilot(generator, 0, 6 * 162) > 0.02);
 }
 
+static void test_bessel_and_window_values() {
+    CHECK(bessel_i0(0.0) == 1.0);
+    CHECK(std::fabs(bessel_i0(1.0) - 1.2660658777520083) < 1.0e-12);
+    CHECK(std::fabs(bessel_i0(2.0) - 2.2795853023360673) < 1.0e-12);
+    CHECK(bessel_i0(3.5) == bessel_i0(-3.5));
+    const double beta = 6.0;
+    CHECK(kaiser_window(0.0, beta) == 1.0);
+    CHECK(std::fabs(kaiser_window(1.0, beta) - 1.0 / bessel_i0(beta)) < 1.0e-15);
+    CHECK(kaiser_window(0.3, beta) == kaiser_window(-0.3, beta));
+    // Outside the window the square root is held at zero instead of becoming a not-a-number.
+    CHECK(kaiser_window(2.0, beta) == kaiser_window(1.0, beta));
+    CHECK(kaiser_window(-7.5, beta) == kaiser_window(1.0, beta));
+    double previous = 1.0;
+    for (int i = 1; i <= 20; ++i) {
+        const double value = kaiser_window(i / 20.0, beta);
+        CHECK(value < previous && value > 0.0);
+        previous = value;
+    }
+}
+
+static void test_window_shape_and_order() {
+    CHECK(kaiser_beta(8.7) == 0.0);
+    CHECK(std::fabs(kaiser_beta(70.0) - 6.75526) < 1.0e-9);
+    // (70 - 7.95) / (2.285 * 0.1309) is 207.45, so 208 taps beyond the first; already even.
+    CHECK(kaiser_order(70.0, 2.0 * kPi * 4000.0 / 192000.0) == 208);
+    // (70 - 7.95) / (2.285 * 0.3) is 90.5, which rounds up to the odd 91 and is made even.
+    CHECK(kaiser_order(70.0, 0.3) == 92);
+    for (const double transition : {0.05, 0.1, 0.2, 0.4, 0.8}) {
+        const std::size_t order = kaiser_order(70.0, transition);
+        CHECK(order > 0 && order % 2 == 0);
+    }
+}
+
+static void test_clock_at_other_rates() {
+    // 96000 samples at 48000 Hz are 38000 pilot cycles, exactly 2375 RDS bits.
+    PilotClock clock(48000);
+    int bits = 0;
+    for (int i = 0; i < 96000; ++i) {
+        bits += clock.advance() ? 1 : 0;
+    }
+    CHECK(bits == 2375);
+    CHECK(clock.phase() == 0.0);
+    CHECK(clock.bit_position() == 0.0);
+    // At exactly twice the pilot frequency one sample is half a cycle.
+    PilotClock twice(38000);
+    CHECK(!twice.advance());
+    CHECK(std::fabs(twice.phase() - kPi) < 1.0e-12);
+    CHECK(!twice.advance());
+    CHECK(twice.phase() == 0.0);
+    // The first sample at 192000 Hz is 19000 / 192000 of a cycle and a sixteenth of that of a bit.
+    PilotClock first(192000);
+    CHECK(!first.advance());
+    CHECK(std::fabs(first.phase() - 2.0 * kPi * 19000.0 / 192000.0) < 1.0e-12);
+    CHECK(std::fabs(first.bit_position() - (19000.0 / 192000.0) / 16.0) < 1.0e-12);
+}
+
+static void test_clock_positions_stay_in_range() {
+    PilotClock clock(44100);
+    for (int i = 0; i < 200000; ++i) {
+        clock.advance();
+        CHECK(clock.phase() >= 0.0 && clock.phase() < 2.0 * kPi);
+        CHECK(clock.bit_position() >= 0.0 && clock.bit_position() < 1.0);
+    }
+}
 int main() {
     test_rds_waits_for_the_programme_identification();
     test_rds_starts_with_the_first_sample_when_the_data_is_there();
@@ -228,5 +292,9 @@ int main() {
     test_levels_stay_inside_full_scale();
     test_invalid_samples_are_silence();
     test_source_interface();
+    test_bessel_and_window_values();
+    test_window_shape_and_order();
+    test_clock_at_other_rates();
+    test_clock_positions_stay_in_range();
     return check_result();
 }
