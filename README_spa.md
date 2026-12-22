@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-El procesado de señal que comparten los nodos, separado de la integración de cada producto. Contiene los motores MPX y RDS como bibliotecas, con un modelo de referencia y un analizador en Python que mide la señal. Un primer prototipo genera MPX estéreo con RDS básico, probado solo en simulación.
+El procesado de señal que comparten los nodos, separado de la integración de cada producto. Contiene los motores MPX y RDS como bibliotecas, con un modelo de referencia y un analizador en Python que mide la señal. Un primer prototipo genera MPX estéreo con RDS básico, probado solo en simulación. También tiene el modelo del estado de la cadena de audio que publica un nodo, con su texto JSON, comprobado contra el contrato del servidor.
 
 ## Estado del proyecto
 
