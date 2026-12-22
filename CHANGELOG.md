@@ -9,6 +9,7 @@
 - Counters of the limiter (`limiter_reduced`, `limiter_lowest_gain`, `limiter_clipped`) in `MpxCounters` and in the output of `render_mpx`.
 - Tests of the limiter: ceiling at several rates, ceilings and attack times, noise and bursts, gain that comes back, a signal below the ceiling identical to the unlimited one delayed, pilot and RDS identical with loud audio (`tests/test_limiter.cpp`), and measurements on synthetic signals of the pilot, the stereo separation, the RDS read back and the products of the limiter (`LimiterTest`, `ConfigFileTest`).
 - Notes on the limiter in `docs/` (pipeline, interfaces, measurements, signal budget).
+- READMEs in sync with the project description: sources at 44.1, 48, 88.2 and 96 kHz or the composite rate, RDS sent only with a programme identification, and the optional peak limiter that is off by default.
 
 - First generation prototype: a stereo MPX generator with 50 or 75 microsecond pre-emphasis, a 15 kHz audio low-pass, the 19 kHz pilot and the 38 kHz side band, at a configurable composite rate (192 kHz by default).
 - Basic RDS: groups 0A (programme name) and 2A (RadioText), differential coding, shaped biphase symbols and the 57 kHz subcarrier locked to the pilot.
