@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The repository structure figure lists the folders the repository has now.
 ### Added
 
 - READMEs regenerated from the shared source: the description now also mentions the model of the audio chain status that a node publishes.
