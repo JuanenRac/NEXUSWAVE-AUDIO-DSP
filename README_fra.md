@@ -37,7 +37,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Le traitement du signal partagé par les nœuds, séparé de l'intégration des produits. Il contient les moteurs MPX et RDS sous forme de bibliothèques, avec un modèle de référence et un analyseur en Python qui mesure le signal. Un premier prototype génère du MPX stéréo avec RDS de base, essayé uniquement en simulation.
+Le traitement du signal partagé par les nœuds, séparé de l'intégration des produits. Il contient les moteurs MPX et RDS sous forme de bibliothèques, avec un modèle de référence et un analyseur en Python qui mesure le signal. Un premier prototype génère du MPX stéréo avec RDS de base, essayé uniquement en simulation. Il contient aussi le modèle de l'état de la chaîne audio qu'un nœud publie, avec son texte JSON, vérifié par rapport au contrat du serveur.
 
 ## État du projet
 
