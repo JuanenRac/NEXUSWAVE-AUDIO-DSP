@@ -3,12 +3,13 @@
 //
 // render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]
-//            [--ps-hex HEX] [--rt-hex HEX] [--pi-at S] [--config FILE] [--limiter on|off] [--limiter-ceiling F]
+//            [--ps-hex HEX] [--rt-hex HEX] [--af LIST] [--ct MJD,H,M,OFFSET] [--pi-at S] [--config FILE] [--limiter on|off] [--limiter-ceiling F]
 //            [--limiter-attack MS] [--limiter-release MS]
 //
 // --config reads the settings of the generator from a file (config/mpx.conf is the one of the project); the options after it win.
 // --pi-at gives the programme identification of --pi only after S seconds, as a configuration that arrives late would.
 //
+// --af is a comma separated list in units of 100 kHz (876,995). --ct is a day, hour, minute and offset in half hours.
 // TEXT is UTF-8. --ps-hex and --rt-hex give the bytes of that UTF-8 in hexadecimal, for systems whose command line is not.
 // --source-rate runs the tones at 44100, 48000, 88200 or 96000 Hz and converts them; --converted writes the left channel as it leaves the
 // converter instead of the composite, to measure the conversion on its own.
@@ -129,6 +130,8 @@ int main(int argc, char** argv) {
     std::uint32_t source_rate = 0;
     bool converted_only = false;
     double pi_at = 0.0;
+    std::vector<std::uint16_t> frequencies;
+    std::string clock_text;
     for (int i = 2; i < argc; ++i) {
         const std::string name = argv[i];
         const int needed = name == "--left" || name == "--right" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" || name == "--converted" ? 0 : 1;
@@ -176,6 +179,18 @@ int main(int argc, char** argv) {
             pi_at = std::atof(value);
         } else if (name == "--pty") {
             identity.pty = static_cast<std::uint8_t>(std::strtoul(value, nullptr, 10));
+        } else if (name == "--af") {
+            for (const char* at = value; *at != '\0';) {
+                char* end = nullptr;
+                frequencies.push_back(static_cast<std::uint16_t>(std::strtoul(at, &end, 10)));
+                if (end == at || (*end != '\0' && *end != ',')) {
+                    std::fprintf(stderr, "render_mpx: --af does not understand %s\n", value);
+                    return 2;
+                }
+                at = *end == ',' ? end + 1 : end;
+            }
+        } else if (name == "--ct") {
+            clock_text = value;
         } else if (name == "--ps") {
             ps = value;
         } else if (name == "--rt") {
@@ -200,6 +215,26 @@ int main(int argc, char** argv) {
     if (!generator.rds().set_ps(ps, &error) || !generator.rds().set_radiotext(text, &error)) {
         std::fprintf(stderr, "render_mpx: %s\n", rds_text_error_message(error).c_str());
         return 2;
+    }
+    if (!generator.rds().set_alternative_frequencies(frequencies.data(), frequencies.size())) {
+        std::fprintf(stderr, "render_mpx: invalid frequency list\n");
+        return 2;
+    }
+    if (!clock_text.empty()) {
+        unsigned day = 0;
+        unsigned hour = 0;
+        unsigned minute = 0;
+        int offset = 0;
+        RdsClockTime time;
+        const bool read = std::sscanf(clock_text.c_str(), "%u,%u,%u,%d", &day, &hour, &minute, &offset) == 4;
+        time.modified_julian_day = day;
+        time.hour = static_cast<std::uint8_t>(hour);
+        time.minute = static_cast<std::uint8_t>(minute);
+        time.local_offset = static_cast<std::int8_t>(offset);
+        if (!read || hour > 23 || minute > 59 || offset < -28 || offset > 28 || !generator.rds().set_clock_time(time)) {
+            std::fprintf(stderr, "render_mpx: invalid clock time\n");
+            return 2;
+        }
     }
     Tones tones(source_rate != 0 ? source_rate : config.sample_rate, left_hz, left, right_hz, right);
     RateConvertingSource source(tones, config.sample_rate);

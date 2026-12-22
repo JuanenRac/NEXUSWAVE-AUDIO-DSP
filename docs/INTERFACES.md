@@ -29,7 +29,7 @@ Implement `AudioSource` (`core/audio_source.hpp`):
 ## Settings and data
 
 - `MpxGenerator::configure(MpxConfig)` refuses an invalid configuration and keeps the previous one. It restarts the signal.
-- `MpxGenerator::rds()` gives the `RdsEncoder`: `set_identity`, `set_ps`, `set_radiotext`. A refused value keeps the previous one. Changes apply from the next group.
+- `MpxGenerator::rds()` gives the `RdsEncoder`: `set_identity`, `set_ps`, `set_radiotext`, `set_alternative_frequencies`, `set_clock_time`. A refused value keeps the previous one. Changes apply from the next group.
 - No RDS is sent without a programme identification (`RdsIdentity::pi` other than 0). It starts at the first sample generated once it is set.
 - PS and RadioText are given as UTF-8. The limits, 8 and 64, count characters, not bytes. Accented letters must be composed (NFC): a letter followed by a combining accent is refused.
 - Both setters take an optional `RdsTextError*` that says why a text was refused, and `rds_text_error_message` puts it into words.

@@ -64,6 +64,6 @@ The C++ tests also check that the ceiling holds for noise and bursts at 128000, 
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.
-- The RDS analyser reads only what the generator writes (groups 0A and 2A). Nobody else has decoded this signal yet, and no receiver has shown these characters.
+- The RDS analyser reads only what the generator writes (groups 0A, 2A and 4A). Nobody else has decoded this signal yet, and no receiver has shown these characters.
 - Spurious products, noise and distortion over the whole band have not been measured, only at chosen frequencies.
 - Occupied bandwidth and multiplex power limits of any regulation have not been checked.
