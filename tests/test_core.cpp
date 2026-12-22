@@ -16,7 +16,21 @@ static int failures = 0;
         } \
     } while (false)
 
+static void test_level_edges() {
+    const float negative[2] = {-0.25F, -0.75F};
+    CHECK(nexuswave::dsp::peak(negative, 2) == 0.75F);
+    CHECK(nexuswave::dsp::peak(nullptr, 0) == 0.0F);
+    CHECK(nexuswave::dsp::rms(nullptr, 0) == 0.0F);
+    const float constant[3] = {0.5F, 0.5F, 0.5F};
+    CHECK(std::fabs(nexuswave::dsp::rms(constant, 3) - 0.5F) < 1.0e-6F);
+    const float square[2] = {1.0F, -1.0F};
+    CHECK(nexuswave::dsp::rms(square, 2) == 1.0F);
+    const float silence[4] = {0.0F, 0.0F, 0.0F, 0.0F};
+    CHECK(nexuswave::dsp::peak(silence, 4) == 0.0F);
+    CHECK(nexuswave::dsp::rms(silence, 4) == 0.0F);
+}
 int main() {
+    test_level_edges();
     const float samples[4] = {0.5F, -1.0F, 0.0F, 0.5F};
     CHECK(nexuswave::dsp::peak(samples, 4) == 1.0F);
     CHECK(std::fabs(nexuswave::dsp::rms(samples, 4) - 0.6124F) < 0.001F);

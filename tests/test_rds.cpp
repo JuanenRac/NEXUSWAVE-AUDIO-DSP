@@ -216,6 +216,74 @@ static void test_modulator_never_goes_beyond_full_scale() {
     CHECK(highest > 0.85);
 }
 
+static void test_reading_utf8_at_the_edges_of_each_length() {
+    struct Case {
+        const char* bytes;
+        char32_t expected;
+    };
+    const Case valid[] = {{"\x7F", 0x7F},         {"\xC2\x80", 0x80},         {"\xDF\xBF", 0x7FF},
+                          {"\xE0\xA0\x80", 0x800}, {"\xED\x9F\xBF", 0xD7FF},   {"\xEE\x80\x80", 0xE000},
+                          {"\xEF\xBF\xBF", 0xFFFF}, {"\xF0\x90\x80\x80", 0x10000}, {"\xF4\x8F\xBF\xBF", 0x10FFFF}};
+    for (const Case& entry : valid) {
+        const std::string text = entry.bytes;
+        std::size_t at = 0;
+        char32_t character = 0;
+        CHECK(rds_read_utf8(text, at, character));
+        CHECK(character == entry.expected);
+        CHECK(at == text.size());
+    }
+    const char* invalid[] = {"\xC1\xBF", "\xF5\x80\x80\x80", "\xF8\x88\x80\x80\x80", "\xE0\x9F\xBF", "\xF0\x8F\xBF\xBF",
+                             "\xEE\x80", "\xF0\x90\x80", "\xE2\x28\xA1", "\xC3\x28", "\xBF"};
+    for (const char* bytes : invalid) {
+        const std::string text = bytes;
+        std::size_t at = 0;
+        char32_t character = 7;
+        CHECK(!rds_read_utf8(text, at, character));
+        CHECK(at == 0);
+        CHECK(character == 7);
+    }
+}
+
+static void test_reading_utf8_in_the_middle_of_a_text() {
+    const std::string text = "a\xC3\xA9z";
+    std::size_t at = 1;
+    char32_t character = 0;
+    CHECK(rds_read_utf8(text, at, character));
+    CHECK(character == 0x00E9 && at == 3);
+    CHECK(rds_read_utf8(text, at, character));
+    CHECK(character == U'z' && at == 4);
+}
+
+static void test_text_length_limits() {
+    std::string codes = "kept";
+    CHECK(rds_encode_text("", 8, codes).ok());
+    CHECK(codes.empty());
+    CHECK(rds_encode_text("", 0, codes).ok());
+    codes = "kept";
+    RdsTextError error = rds_encode_text("a", 0, codes);
+    CHECK(error.problem == RdsTextProblem::too_long && error.position == 0);
+    CHECK(rds_text_error_message(error) == "the text is longer than 0 characters");
+    CHECK(codes == "kept");
+    CHECK(rds_encode_text("12345678", 8, codes).ok());
+    CHECK(codes == "12345678");
+    error = rds_encode_text("123456789", 8, codes);
+    CHECK(error.problem == RdsTextProblem::too_long && error.position == 8);
+    CHECK(codes == "12345678");
+}
+
+static void test_a_refused_text_leaves_the_codes_alone() {
+    std::string codes = "kept";
+    RdsTextError error = rds_encode_text("ab\xF0\x9F\x8E\xB5", 8, codes);
+    CHECK(error.problem == RdsTextProblem::not_in_table && error.position == 2 && error.character == 0x1F3B5);
+    CHECK(rds_text_error_message(error) == "character 3 (U+1F3B5) is not in the RDS character table");
+    CHECK(codes == "kept");
+    error = rds_encode_text("ab\xC2\x80", 8, codes);  // valid UTF-8, but U+0080 is not in the table
+    CHECK(error.problem == RdsTextProblem::not_in_table && error.position == 2 && error.character == 0x80);
+    CHECK(codes == "kept");
+    error = rds_encode_text("abc\xFF", 8, codes);
+    CHECK(error.problem == RdsTextProblem::not_utf8 && error.position == 3);
+    CHECK(codes == "kept");
+}
 int main() {
     test_text_validation();
     test_character_table();
@@ -226,5 +294,9 @@ int main() {
     test_group_bits();
     test_shaped_symbol();
     test_modulator_never_goes_beyond_full_scale();
+    test_reading_utf8_at_the_edges_of_each_length();
+    test_reading_utf8_in_the_middle_of_a_text();
+    test_text_length_limits();
+    test_a_refused_text_leaves_the_codes_alone();
     return check_result();
 }

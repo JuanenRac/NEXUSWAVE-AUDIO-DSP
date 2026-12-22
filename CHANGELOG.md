@@ -10,12 +10,13 @@
 - `config/mpx.conf`: the limiter settings (`limiter`, `limiter_ceiling`, `limiter_attack_ms`, `limiter_release_ms`) live in the project configuration file, with their ranges, and `render_mpx` reads it with `--config` (and takes the same settings as options). An out-of-range value is refused.
 - Counters of the limiter (`limiter_reduced`, `limiter_lowest_gain`, `limiter_clipped`) in `MpxCounters` and in the output of `render_mpx`.
 - Tests of the limiter: ceiling at several rates, ceilings and attack times, noise and bursts, gain that comes back, a signal below the ceiling identical to the unlimited one delayed, pilot and RDS identical with loud audio (`tests/test_limiter.cpp`), and measurements on synthetic signals of the pilot, the stereo separation, the RDS read back and the products of the limiter (`LimiterTest`, `ConfigFileTest`).
+- More edge-case host tests: the inclusive limits of the limiter settings and not-a-number values, the delay for several attack times and rates, silence, negative peaks, a single spike, the ceiling given as a share, the side signal while the gain is down and a fresh start after a new configuration; the UTF-8 reader at the edges of each length and with invalid sequences, text length limits and a refused text leaving the codes alone; the Kaiser window and filter order; the pilot clock at other rates; and the level measures on empty, negative and constant input.
 - Notes on the limiter in `docs/` (pipeline, interfaces, measurements, signal budget).
 - READMEs in sync with the project description: sources at 44.1, 48, 88.2 and 96 kHz or the composite rate, RDS sent only with a programme identification, and the optional peak limiter that is off by default.
 
 - First generation prototype: a stereo MPX generator with 50 or 75 microsecond pre-emphasis, a 15 kHz audio low-pass, the 19 kHz pilot and the 38 kHz side band, at a configurable composite rate (192 kHz by default).
 - Basic RDS: groups 0A (programme name) and 2A (RadioText), differential coding, shaped biphase symbols and the 57 kHz subcarrier locked to the pilot.
-- The whole basic RDS character set (IEC 62106, table E.1) in PS and RadioText, with accented letters and ñ, from UTF-8 text. A refused text says why (`RdsTextError`).
+- The whole basic RDS character set (IEC 62106, table E.1) in PS and RadioText, with accented letters and Ã±, from UTF-8 text. A refused text says why (`RdsTextError`).
 - Sample rate conversion of 44.1 and 48 kHz sources to the composite rate (`RateConvertingSource`): polyphase filter flat up to 15 kHz and designed for 96 dB against images, exact ratios counted with integers, the same result for any block size.
 - Tests and measurements of that conversion: response, images, separation, pilot, block boundaries and long runs, in simulation.
 - `AudioSource`, the interface through which a later network receiver will feed the generator.
