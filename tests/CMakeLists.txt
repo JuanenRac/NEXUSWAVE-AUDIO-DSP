@@ -16,7 +16,7 @@ endif()
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../core)
 
 enable_testing()
-foreach(name core chain rds rate limiter)
+foreach(name core chain rds rate limiter chain_status)
   add_executable(test_${name} test_${name}.cpp)
   add_test(NAME ${name} COMMAND test_${name})
 endforeach()
