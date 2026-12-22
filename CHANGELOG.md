@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.2] - First release
+
 - The repository structure figure lists the folders the repository has now.
 ### Added
 
