@@ -39,6 +39,14 @@ NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para ge
 
 El procesado de señal que comparten los nodos, separado de la integración de cada producto. Contiene los motores MPX y RDS como bibliotecas, con un modelo de referencia y un analizador en Python que mide la señal. Un primer prototipo genera MPX estéreo con RDS básico, probado solo en simulación. También tiene el modelo del estado de la cadena de audio que publica un nodo, con su texto JSON, comprobado contra el contrato del servidor.
 
+## Capturas de pantalla
+
+<p align="center">
+  <img src="docs/screenshots/audio-dsp-measurements.png" alt="Primeras líneas de las medidas de la señal compuesta que escribe el generador. Simulación en un PC: no se midió nada en equipos." width="100%">
+</p>
+
+<p align="center"><em>Primeras líneas de las medidas de la señal compuesta que escribe el generador. Simulación en un PC: no se midió nada en equipos.</em></p>
+
 ## Estado del proyecto
 
 🟢 Hecho y verificado · 🟡 Funciona, con límites conocidos · 🟠 Hecho en parte o sin verificar · 🔴 Sin hacer
