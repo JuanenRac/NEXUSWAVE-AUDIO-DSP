@@ -46,7 +46,9 @@ The converter works between the nominal rates, and so does the rest of this libr
 
 - No RDS is sent until a programme identification (PI) is set: there is no default and 0 means not set. The first group starts at the first sample generated after that; with the shaped symbols it reaches its level about four bit periods (3.4 ms) later. Taking the identification away stops it at the next bit period. The share of the RDS in the deviation stays reserved meanwhile.
 
-- Groups 0A (programme name, no alternative frequencies) and 2A (RadioText), in turn when there is a text.
+- Groups 0A (programme name) and 2A (RadioText), in turn when there is a text.
+- Alternative frequencies (method A, up to 25 between 87.6 and 107.9 MHz) in block C of 0A: `set_alternative_frequencies`. None by default.
+- Clock time (group 4A): `set_clock_time` with a Modified Julian Day, the UTC hour and minute and the local offset. The library has no clock: nothing is sent unless the caller gives a time, and each one goes out once.
 - Programme identification, programme type, traffic flags, music/speech and the stereo bit.
 - Check words, differential coding and shaped biphase symbols at 1187.5 bit/s.
 - Texts use the whole basic character set of the standard (`core/rds_charset.hpp`), with accented letters and ñ. A character that is not in it is refused, never replaced.
@@ -56,6 +58,6 @@ The converter works between the nominal rates, and so does the rest of this libr
 - Other source rates, such as 176.4 kHz.
 - Any other dynamic processing (compressor, multiband). Without the peak limiter on, the two limits above are plain clipping and add distortion and out-of-band products.
 - Composite output filter and everything analogue.
-- The rest of RDS: clock time, alternative frequencies, ECC, traffic announcements from data, the other code tables and enhanced RadioText, more profiles.
+- The rest of RDS: ECC, traffic announcements from data, the other code tables and enhanced RadioText, more profiles.
 
 No conformity with any standard is claimed: the figures come from a simulation on a PC.

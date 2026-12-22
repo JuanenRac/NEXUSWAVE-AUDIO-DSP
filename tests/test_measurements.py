@@ -218,6 +218,17 @@ class RdsTest(MeasurementCase):
         self.assertEqual(analyzer.rds_programme(groups)["ps"], "NEXUS FM")
 
 
+class RdsFrequenciesAndClockTest(MeasurementCase):
+    def test_frequencies_and_clock_time_are_read_back(self):
+        samples = self.render("--pi", "E123", "--ps", "NEXUS", "--af", "876,995,1079", "--ct", "98765,23,59,-5", seconds=1.0)
+        pilot_phase = analyzer.pilot(samples, self.rate, SETTLE)[1]
+        groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, pilot_phase))
+        self.assertEqual(bad, 0)
+        found = analyzer.rds_programme(groups)
+        self.assertEqual(sorted(found["frequencies"]), [876, 995, 1079])
+        self.assertEqual(found["clock"], {"day": 98765, "hour": 23, "minute": 59, "offset": -5})
+
+
 class RdsCharacterTest(MeasurementCase):
     def decode(self, name, text):
         samples = self.render("--pi", "E123", "--ps-hex", name.encode("utf-8").hex(), "--rt-hex", text.encode("utf-8").hex(),

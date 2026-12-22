@@ -171,17 +171,26 @@ def rds_groups(bits) -> tuple[list[list[int]], int]:
 
 
 def rds_programme(groups) -> dict:
-    """PI, PTY, TP, PS and RadioText carried by the 0A and 2A groups."""
+    """PI, PTY, TP, PS, RadioText, alternative frequencies and clock time carried by the 0A, 2A and 4A groups.
+    The last two are in the result only when the signal carries them."""
     found = {"pi": None, "pty": None, "tp": None, "stereo": None, "ps": None, "radiotext": None}
     name, text = {}, {}
     for a, b, c, d in groups:
         found.update(pi=a, tp=bool(b >> 10 & 1), pty=b >> 5 & 0x1F)
         kind = b >> 11
         if kind == 0:
+            # Codes 1 to 204 are 87.6 to 107.9 MHz, here in units of 100 kHz; 205 fills and 224 to 249 count the list.
+            for code in (c >> 8, c & 0xFF):
+                if 1 <= code <= 204 and 875 + code not in found.get("frequencies", []):
+                    found.setdefault("frequencies", []).append(875 + code)
             segment = b & 3
             name[segment] = rds_text([d >> 8, d & 0xFF])
             if segment == 3:
                 found["stereo"] = bool(b >> 2 & 1)
+        elif kind == 8:  # group type 4, version A
+            offset = d & 0x1F
+            found["clock"] = {"day": (b & 3) << 15 | c >> 1, "hour": (c & 1) << 4 | d >> 12, "minute": d >> 6 & 0x3F,
+                              "offset": -offset if d >> 5 & 1 else offset}
         elif kind == 4:  # group type 2, version A
             text[b & 0xF] = rds_text([c >> 8, c & 0xFF, d >> 8, d & 0xFF])
     if len(name) == 4:

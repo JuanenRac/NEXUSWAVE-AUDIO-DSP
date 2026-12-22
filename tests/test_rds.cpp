@@ -284,7 +284,78 @@ static void test_a_refused_text_leaves_the_codes_alone() {
     CHECK(error.problem == RdsTextProblem::not_utf8 && error.position == 3);
     CHECK(codes == "kept");
 }
+
+static void test_alternative_frequencies() {
+    RdsEncoder encoder;
+    CHECK(encoder.next_group()[2] == 0xE0CD);
+    const std::uint16_t list[] = {876, 995, 1079};
+    CHECK(encoder.set_alternative_frequencies(list, 3));
+    CHECK(encoder.next_group()[2] == 0xE301);  // 227: three follow, then 87.6 MHz
+    CHECK(encoder.next_group()[2] == 0x78CC);  // 99.5 and 107.9 MHz
+    CHECK(encoder.next_group()[2] == 0xE301);
+    const std::uint16_t low[] = {875};
+    const std::uint16_t high[] = {1080};
+    const std::uint16_t twice[] = {900, 900};
+    CHECK(!encoder.set_alternative_frequencies(low, 1));
+    CHECK(!encoder.set_alternative_frequencies(high, 1));
+    CHECK(!encoder.set_alternative_frequencies(twice, 2));
+    CHECK(!encoder.set_alternative_frequencies(nullptr, 1));
+    CHECK(encoder.next_group()[2] == 0x78CC);  // the refused lists changed nothing
+    std::uint16_t many[26];
+    for (int i = 0; i < 26; ++i) {
+        many[i] = static_cast<std::uint16_t>(876 + i);
+    }
+    CHECK(!encoder.set_alternative_frequencies(many, 26));
+    CHECK(encoder.set_alternative_frequencies(many, 25));
+    CHECK((encoder.next_group()[2] >> 8) == 249);
+    for (int i = 0; i < 12; ++i) {
+        encoder.next_group();
+    }
+    CHECK((encoder.next_group()[2] >> 8) == 249);  // 13 pairs, then again from the start
+    CHECK(encoder.set_alternative_frequencies(nullptr, 0));
+    CHECK(encoder.next_group()[2] == 0xE0CD);
+}
+
+static void test_clock_time_group() {
+    RdsEncoder encoder;
+    RdsIdentity identity;
+    identity.pi = 0xE123;
+    identity.pty = 10;
+    CHECK(encoder.set_identity(identity));
+    RdsClockTime time;
+    time.modified_julian_day = 98765;  // above 15 bits, so that both spare bits of block B are exercised
+    time.hour = 23;
+    time.minute = 59;
+    time.local_offset = -5;
+    CHECK(encoder.set_clock_time(time));
+    const RdsGroup group = encoder.next_group();
+    CHECK(group[0] == 0xE123);
+    CHECK((group[1] >> 11) == 8);  // group 4, version A
+    CHECK(((group[1] >> 5) & 0x1F) == 10);
+    const std::uint32_t day = (static_cast<std::uint32_t>(group[1] & 3) << 15) | (group[2] >> 1);
+    CHECK(day == 98765);
+    CHECK((((group[2] & 1) << 4) | (group[3] >> 12)) == 23);
+    CHECK(((group[3] >> 6) & 0x3F) == 59);
+    CHECK(((group[3] >> 5) & 1) == 1);
+    CHECK((group[3] & 0x1F) == 5);
+    CHECK((encoder.next_group()[1] >> 12) == 0);  // sent once
+    time.hour = 24;
+    CHECK(!encoder.set_clock_time(time));
+    time.hour = 0;
+    time.minute = 60;
+    CHECK(!encoder.set_clock_time(time));
+    time.minute = 0;
+    time.local_offset = 29;
+    CHECK(!encoder.set_clock_time(time));
+    time.local_offset = 0;
+    time.modified_julian_day = 0x20000;
+    CHECK(!encoder.set_clock_time(time));
+    CHECK((encoder.next_group()[1] >> 12) == 0);
+}
+
 int main() {
+    test_alternative_frequencies();
+    test_clock_time_group();
     test_text_validation();
     test_character_table();
     test_refused_characters();
