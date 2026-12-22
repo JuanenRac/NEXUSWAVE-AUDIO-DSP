@@ -39,6 +39,14 @@ NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, u
 
 Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produktintegration. Sie enthält die MPX- und die RDS-Engine als Bibliotheken mit einem Python-Referenzmodell und einem Analysator, der das Signal misst. Ein erster Prototyp erzeugt Stereo-MPX mit einfachem RDS und ist nur in der Simulation erprobt. Außerdem enthält es das Modell des Zustands der Audiokette, den ein Knoten veröffentlicht, mit seinem JSON-Text, geprüft gegen den Vertrag des Servers.
 
+## Bildschirmfotos
+
+<p align="center">
+  <img src="docs/screenshots/audio-dsp-measurements.png" alt="Erste Zeilen der Messungen des vom Generator geschriebenen Multiplexsignals. Simulation am PC: an Geräten wurde nichts gemessen." width="100%">
+</p>
+
+<p align="center"><em>Erste Zeilen der Messungen des vom Generator geschriebenen Multiplexsignals. Simulation am PC: an Geräten wurde nichts gemessen.</em></p>
+
 ## Projektstatus
 
 🟢 Fertig und geprüft · 🟡 Funktioniert mit bekannten Grenzen · 🟠 Teilweise oder ungeprüft · 🔴 Nicht vorhanden
