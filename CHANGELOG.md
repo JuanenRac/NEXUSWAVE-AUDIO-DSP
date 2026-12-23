@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Documentation of installation, configuration and tests (`docs/`), with a test that the documented settings are the ones of `config/mpx.conf`.
+
 - RDS alternative frequencies (method A, up to 25) in the 0A groups and clock time in a 4A group (`core/rds_groups.hpp`, `RdsEncoder::set_alternative_frequencies` and `set_clock_time`). None is sent unless given. The Python analyser reads both back and `render_mpx` takes `--af` and `--ct`. Checked in simulation on a PC only.
 - Screenshots in the eight READMEs, taken from the running software (`docs/screenshots/`); the captions say where the data comes from. The `Screenshots` workflow of NEXUSWAVE-DOCS takes them again.
 
