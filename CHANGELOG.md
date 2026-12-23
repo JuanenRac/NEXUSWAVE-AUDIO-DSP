@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Audio processor in software (`core/audio_processor.hpp`): input gain, gated AGC, three-band compressor (Linkwitz-Riley crossover, linked in stereo), output gain and a look-ahead peak limiter that no sample passes, with meters and their JSON text. Named profiles as strict text (`core/processor_profile.hpp`, with `safe`, `speech` and `music`) and as files (`core/profile_file.hpp`). By default only the limiter is on. Host tests with made-up signals (`tests/test_processor.cpp`), notes in `docs/PROCESSOR.md`. Checked in simulation on a PC only.
+- The gain computation of the peak limiter moved to `core/gain_window.hpp`, shared with the processor; the limiter behaves as before.
 - Documentation of installation, configuration and tests (`docs/`), with a test that the documented settings are the ones of `config/mpx.conf`.
 
 - RDS alternative frequencies (method A, up to 25) in the 0A groups and clock time in a 4A group (`core/rds_groups.hpp`, `RdsEncoder::set_alternative_frequencies` and `set_clock_time`). None is sent unless given. The Python analyser reads both back and `render_mpx` takes `--af` and `--ct`. Checked in simulation on a PC only.
