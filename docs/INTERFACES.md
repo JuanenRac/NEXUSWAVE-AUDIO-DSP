@@ -22,6 +22,10 @@ Implement `AudioSource` (`core/audio_source.hpp`):
 
 `MpxGenerator::render(source, composite, count)` fills the missing frames with silence and counts them, so the pilot and the RDS stay on air when the audio stops. It returns false if the rates differ.
 
+## Audio processor
+
+`AudioProcessor` (`core/audio_processor.hpp`) takes and gives `StereoFrame` blocks and can stand between a source and the generator. Settings, profiles and meters are in [PROCESSOR.md](PROCESSOR.md).
+
 ## Composite out
 
 32-bit floats from -1 to 1, one per sample, where 1.0 is 75 kHz of deviation. Driving a converter, its level and its filter are the job of the node.

@@ -19,6 +19,16 @@ class DocumentationTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(f"| `{name}` | {value} |", document)
 
+    def test_every_processor_setting_is_documented(self):
+        header = (ROOT / "core" / "audio_processor.hpp").read_text(encoding="utf-8")
+        document = (ROOT / "docs" / "PROCESSOR.md").read_text(encoding="utf-8")
+        keys = re.findall(r'visit\("([a-z_]+)"', header)
+        keys += re.findall(r'"((?:low|mid|high)_[a-z_]+)"', header)
+        self.assertGreater(len(keys), 30)
+        for key in keys:
+            with self.subTest(key):
+                self.assertIn(f"`{key}`", document)
+
 
 if __name__ == "__main__":
     unittest.main()
