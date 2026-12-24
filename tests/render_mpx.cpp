@@ -3,13 +3,16 @@
 //
 // render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]
-//            [--ps-hex HEX] [--rt-hex HEX] [--af LIST] [--ct MJD,H,M,OFFSET] [--pi-at S] [--config FILE] [--limiter on|off] [--limiter-ceiling F]
+//            [--ps-hex HEX] [--rt-hex HEX] [--af LIST] [--utc SECONDS] [--clock-offset N] [--settings FILE] [--then S FILE] [--pi-at S] [--config FILE] [--limiter on|off] [--limiter-ceiling F]
 //            [--limiter-attack MS] [--limiter-release MS]
 //
 // --config reads the settings of the generator from a file (config/mpx.conf is the one of the project); the options after it win.
 // --pi-at gives the programme identification of --pi only after S seconds, as a configuration that arrives late would.
 //
-// --af is a comma separated list in units of 100 kHz (876,995). --ct is a day, hour, minute and offset in half hours.
+// --af is a comma separated list in units of 100 kHz (876,995). --utc is the time of the first sample (seconds since 1970) and
+// turns the clock time on, with --clock-offset in half hours. --settings reads the settings of the station from a file and
+// gives them to the engine as the order rds.apply does; it replaces the options of the programme.
+// --then gives a second order after S seconds, as a change made while on air.
 // TEXT is UTF-8. --ps-hex and --rt-hex give the bytes of that UTF-8 in hexadecimal, for systems whose command line is not.
 // --source-rate runs the tones at 44100, 48000, 88200 or 96000 Hz and converts them; --converted writes the left channel as it leaves the
 // converter instead of the composite, to measure the conversion on its own.
@@ -18,11 +21,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "../core/mpx_generator.hpp"
 #include "../core/rate_converter.hpp"
+#include "../core/rds_order.hpp"
 
 using namespace nexuswave::dsp;
 
@@ -111,6 +117,34 @@ std::string from_hex(const std::string& hex) {
     return bytes;
 }
 
+// The store of the simulated node: in memory.
+class Kept : public RdsStore {
+public:
+    bool load(std::string& out) override {
+        out = text_;
+        return !text_.empty();
+    }
+    bool save(const std::string& text) override {
+        text_ = text;
+        return true;
+    }
+
+private:
+    std::string text_;
+};
+
+// Gives the engine the settings of a file as the order rds.apply.
+bool send_order(RdsOrders& orders, const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    const std::vector<RdsAnswer> answers = orders.handle({"rds.apply", text, 1});
+    if (answers.size() != 2 || answers[1].result != "done") {
+        std::fprintf(stderr, "render_mpx: settings refused: %s\n", answers.back().reason.c_str());
+        return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -119,9 +153,13 @@ int main(int argc, char** argv) {
         return 2;
     }
     MpxConfig config;
-    RdsIdentity identity;
-    std::string ps;
-    std::string text;
+    RdsConfig station;
+    std::string ps_hex;
+    std::string rt_hex;
+    std::string settings_path;
+    std::string then_path;
+    double then_at = 0.0;
+    std::optional<std::uint64_t> utc;
     double seconds = 1.0;
     double left_hz = 1000.0;
     double left = 0.0;
@@ -130,11 +168,9 @@ int main(int argc, char** argv) {
     std::uint32_t source_rate = 0;
     bool converted_only = false;
     double pi_at = 0.0;
-    std::vector<std::uint16_t> frequencies;
-    std::string clock_text;
     for (int i = 2; i < argc; ++i) {
         const std::string name = argv[i];
-        const int needed = name == "--left" || name == "--right" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" || name == "--converted" ? 0 : 1;
+        const int needed = name == "--left" || name == "--right" || name == "--then" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" || name == "--converted" ? 0 : 1;
         if (i + needed >= argc) {
             std::fprintf(stderr, "render_mpx: %s needs a value\n", name.c_str());
             return 2;
@@ -174,31 +210,39 @@ int main(int argc, char** argv) {
         } else if (name == "--in-phase") {
             config.rds_quadrature = false;
         } else if (name == "--pi") {
-            identity.pi = static_cast<std::uint16_t>(std::strtoul(value, nullptr, 16));
+            station.pi = static_cast<std::uint16_t>(std::strtoul(value, nullptr, 16));
         } else if (name == "--pi-at") {
             pi_at = std::atof(value);
         } else if (name == "--pty") {
-            identity.pty = static_cast<std::uint8_t>(std::strtoul(value, nullptr, 10));
+            station.pty = static_cast<std::uint8_t>(std::strtoul(value, nullptr, 10));
         } else if (name == "--af") {
             for (const char* at = value; *at != '\0';) {
                 char* end = nullptr;
-                frequencies.push_back(static_cast<std::uint16_t>(std::strtoul(at, &end, 10)));
+                station.af.push_back(static_cast<int>(std::strtoul(at, &end, 10)));
                 if (end == at || (*end != '\0' && *end != ',')) {
                     std::fprintf(stderr, "render_mpx: --af does not understand %s\n", value);
                     return 2;
                 }
                 at = *end == ',' ? end + 1 : end;
             }
-        } else if (name == "--ct") {
-            clock_text = value;
+        } else if (name == "--utc") {
+            utc = std::strtoull(value, nullptr, 10);
+            station.clock = true;
+        } else if (name == "--clock-offset") {
+            station.clock_offset = std::atoi(value);
+        } else if (name == "--settings") {
+            settings_path = value;
+        } else if (name == "--then") {
+            then_at = std::atof(value);
+            then_path = argv[i + 2];
         } else if (name == "--ps") {
-            ps = value;
+            station.ps = value;
         } else if (name == "--rt") {
-            text = value;
+            station.radio_text = value;
         } else if (name == "--ps-hex") {
-            ps = from_hex(value);
+            station.ps = from_hex(value);
         } else if (name == "--rt-hex") {
-            text = from_hex(value);
+            station.radio_text = from_hex(value);
         } else {
             std::fprintf(stderr, "render_mpx: unknown option %s\n", name.c_str());
             return 2;
@@ -206,35 +250,35 @@ int main(int argc, char** argv) {
         i += needed;
     }
 
+    // Said here, with the character that is wrong: the engine only answers with the code of the rule.
+    std::string codes;
+    for (const RdsTextError& found : {rds_encode_text(station.ps, kRdsPsLength, codes), rds_encode_text(station.radio_text, kRdsTextLength, codes)}) {
+        if (!found.ok()) {
+            std::fprintf(stderr, "render_mpx: %s\n", rds_text_error_message(found).c_str());
+            return 2;
+        }
+    }
     MpxGenerator generator;
-    if (!generator.configure(config) || !generator.rds().set_identity(identity) || seconds <= 0.0 || seconds > 60.0) {
+    if (!generator.configure(config) || seconds <= 0.0 || seconds > 60.0) {
         std::fprintf(stderr, "render_mpx: invalid settings\n");
         return 2;
     }
-    RdsTextError error;
-    if (!generator.rds().set_ps(ps, &error) || !generator.rds().set_radiotext(text, &error)) {
-        std::fprintf(stderr, "render_mpx: %s\n", rds_text_error_message(error).c_str());
-        return 2;
-    }
-    if (!generator.rds().set_alternative_frequencies(frequencies.data(), frequencies.size())) {
-        std::fprintf(stderr, "render_mpx: invalid frequency list\n");
-        return 2;
-    }
-    if (!clock_text.empty()) {
-        unsigned day = 0;
-        unsigned hour = 0;
-        unsigned minute = 0;
-        int offset = 0;
-        RdsClockTime time;
-        const bool read = std::sscanf(clock_text.c_str(), "%u,%u,%u,%d", &day, &hour, &minute, &offset) == 4;
-        time.modified_julian_day = day;
-        time.hour = static_cast<std::uint8_t>(hour);
-        time.minute = static_cast<std::uint8_t>(minute);
-        time.local_offset = static_cast<std::int8_t>(offset);
-        if (!read || hour > 23 || minute > 59 || offset < -28 || offset > 28 || !generator.rds().set_clock_time(time)) {
-            std::fprintf(stderr, "render_mpx: invalid clock time\n");
+    Kept kept;
+    RdsOrders orders(generator.rds(), kept);
+    if (!settings_path.empty()) {
+        if (!send_order(orders, settings_path)) {
             return 2;
         }
+    } else if (station.pi != 0) {
+        // Without a programme identification the engine has no settings and no RDS is sent.
+        const std::vector<std::string> errors = generator.rds().set_config(station);
+        if (!errors.empty()) {
+            std::fprintf(stderr, "render_mpx: invalid programme: %s\n", errors.front().c_str());
+            return 2;
+        }
+    }
+    if (utc.has_value()) {
+        generator.set_utc_time(*utc);
     }
     Tones tones(source_rate != 0 ? source_rate : config.sample_rate, left_hz, left, right_hz, right);
     RateConvertingSource source(tones, config.sample_rate);
@@ -255,16 +299,28 @@ int main(int argc, char** argv) {
         std::size_t late = pi_at > 0.0 ? static_cast<std::size_t>(pi_at * config.sample_rate) : 0;
         late = late < composite.size() ? late : composite.size();
         if (late > 0) {
-            const std::uint16_t pi = identity.pi;
-            identity.pi = 0;
-            generator.rds().set_identity(identity);
+            const RdsConfig arrives = generator.rds().config();
+            generator.rds().clear();
             if (!generator.render(source, composite.data(), late)) {
                 return 1;
             }
-            identity.pi = pi;
-            generator.rds().set_identity(identity);
+            if (!generator.rds().set_config(arrives).empty()) {
+                return 2;
+            }
         }
-        if (!generator.render(source, composite.data() + late, composite.size() - late)) {
+        std::size_t done = late;
+        if (!then_path.empty()) {
+            std::size_t change = static_cast<std::size_t>(then_at * config.sample_rate);
+            change = change < done ? done : change < composite.size() ? change : composite.size();
+            if (!generator.render(source, composite.data() + done, change - done)) {
+                return 1;
+            }
+            if (!send_order(orders, then_path)) {
+                return 2;
+            }
+            done = change;
+        }
+        if (!generator.render(source, composite.data() + done, composite.size() - done)) {
             return 1;
         }
     }

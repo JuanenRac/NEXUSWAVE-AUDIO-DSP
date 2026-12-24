@@ -1,6 +1,6 @@
 # Measurements
 
-Evidence level: **simulation on a PC**. No DAC, no analogue path, no transmitter and no third-party receiver was involved.
+Evidence level: **simulation on a PC**. No DAC, no analogue path, no transmitter and no radio receiver was involved.
 
 Method: `tests/render_mpx.cpp` writes the composite of synthetic tones; `reference/mpx_analyzer.py`, written apart from the generator, measures it. `tests/test_measurements.py` runs both and prints each figure as `MEASURED ...`. Settings: 192000 Hz, pilot 9 %, RDS 2 kHz.
 
@@ -14,7 +14,8 @@ Method: `tests/render_mpx.cpp` writes the composite of synthetic tones; `referen
 | Residue of the 57 kHz carrier | -79 dB below the RDS level |
 | Audio attenuation at 18 kHz | 21 dB |
 | Audio attenuation at 19 kHz | 72 dB |
-| RDS read back by the analyser, 2.6 s | 29 groups, 0 with errors |
+| RDS read back by the analyser, 4.6 s | 52 groups, 0 with errors |
+| Settings text given as the order `rds.apply`, modulated and read back: PI, PTY, TP, TA, music/speech, decoder identification, name, RadioText, frequencies, clock time and another network | the same as the text |
 | Characters of the RDS table sent in PS or RadioText and read back | 222 of 222 |
 | Full scale at 15 kHz and 400 Hz, 50 microseconds: peak before the limit | 119 % of 75 kHz |
 | Same signal: samples limited | 15 % |
@@ -57,6 +58,10 @@ Synthetic signals through `render_mpx --limiter on` (`LimiterTest` and `ConfigFi
 
 The C++ tests also check that the ceiling holds for noise and bursts at 128000, 192000, 228000 and 768000 Hz, with ceilings of 0.5, 0.8 and 1 and attack times of 0.2, 1 and 5 ms; that the pilot and the RDS are the same samples with or without loud audio; and that the gain comes back after a loud passage.
 
+## The RDS read by another decoder
+
+Once, by hand and not in the tests: 12 s of composite with audio, made from `tests/vectors/station.rds` as the order `rds.apply`, were decoded by redsea 1.3.1 (an external decoder, used as it is and not part of this project). It read PI, PTY, TP, TA, music/speech, the decoder identification, the programme name, the accented RadioText, the alternative frequencies, the clock time with its offset and the other network (name, frequencies, mapped frequency, PTY and TA) as the text says.
+
 ## Limits of these figures
 
 - The peak limiter is measured on a few synthetic signals. Its effect on how music sounds, and the products it adds on programme material, have not been measured or listened to.
@@ -64,6 +69,6 @@ The C++ tests also check that the ceiling holds for noise and bursts at 128000, 
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.
-- The RDS analyser reads only what the generator writes (groups 0A, 2A and 4A). Nobody else has decoded this signal yet, and no receiver has shown these characters.
+- The RDS analyser reads only what the generator writes (groups 0A, 2A, 4A, 14A and 14B) and was written in this project; see above for the one comparison with another decoder. No receiver has shown these characters.
 - Spurious products, noise and distortion over the whole band have not been measured, only at chosen frequencies.
 - Occupied bandwidth and multiplex power limits of any regulation have not been checked.

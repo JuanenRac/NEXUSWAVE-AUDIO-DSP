@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 59 (`ctest`, `unittest`) |
+| Tests | 62 (`ctest`, `unittest`) |
 
 ## Overview
 
@@ -65,7 +65,7 @@ The signal processing shared by the nodes, separate from the integration of any 
 ## What it does
 
 - Portable C++17 core without platform dependencies
-- Stereo MPX with 19 kHz pilot and RDS (groups 0A and 2A, sent only with a programme identification, the whole basic character set) from audio sources at 44.1, 48, 88.2, 96 kHz or the composite rate, with an optional peak limiter that is off by default
+- Stereo MPX with 19 kHz pilot and RDS (the single RDS engine of the project: groups 0A, 2A, 4A, 14A and 14B, sent only with accepted settings, the whole basic character set) from audio sources at 44.1, 48, 88.2, 96 kHz or the composite rate, with an optional peak limiter that is off by default
 - Python analyser that measures pilot and separation and reads the RDS back
 
 ## Architecture

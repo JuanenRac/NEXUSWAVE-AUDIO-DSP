@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "../core/rds_modulator.hpp"
 #include "check.hpp"
@@ -80,29 +81,48 @@ static void test_refused_characters() {
     CHECK(rds_text_error_message(RdsTextError{}).empty());
 }
 
+// Settings that name a station, for the tests of the engine as the modulator uses it.
+static RdsConfig station() {
+    RdsConfig config;
+    config.pi = 0xE123;
+    config.pty = 10;
+    config.tp = true;
+    config.ps = "NEXUS";
+    return config;
+}
+
+static std::uint16_t word(RdsScheduler& engine, int block) {
+    return engine.next()->info[static_cast<std::size_t>(block)];
+}
+
 static void test_accented_programme_data() {
-    RdsEncoder encoder;
-    RdsTextError error;
+    RdsScheduler engine(RdsProfile::kFull);
+    RdsConfig config = station();
     // Eight characters and sixteen bytes: the limit counts characters.
     std::string eight;
     for (int i = 0; i < 8; ++i) {
         eight += "\xC3\xB1";
     }
-    CHECK(encoder.set_ps(eight, &error) && error.ok());
-    CHECK(!encoder.set_ps(eight + "a", &error) && error.problem == RdsTextProblem::too_long);
-    CHECK(!encoder.set_ps("a^b", &error) && error.character == '^');
-    const RdsGroup name = encoder.next_group();
-    CHECK(name[3] == 0x9A9A);  // the refused names changed nothing
-    CHECK(encoder.set_radiotext("\xC2\xBF" "A\xC3\xB1o?", &error));
+    config.ps = eight;
+    CHECK(engine.set_config(config).empty());
+    config.ps = eight + "a";
+    CHECK(engine.set_config(config) == std::vector<std::string>{"ps_invalid"});
+    config.ps = "a^b";
+    CHECK(engine.set_config(config) == std::vector<std::string>{"ps_invalid"});
+    CHECK(word(engine, 3) == 0x9A9A);  // the refused names changed nothing
+    config.ps = eight;
+    config.radio_text = "\xC2\xBF" "A\xC3\xB1o?";
+    CHECK(engine.set_config(config).empty());
     // After the name it is the turn of the text.
-    const RdsGroup text = encoder.next_group();
-    CHECK(text[2] == 0xB941 && text[3] == 0x9A6F);
-    std::string full;
+    const RdsGroup text = *engine.next();
+    CHECK(text.info[2] == 0xB941 && text.info[3] == 0x9A6F);
+    config.radio_text.clear();
     for (int i = 0; i < 64; ++i) {
-        full += "\xC3\xA9";
+        config.radio_text += "\xC3\xA9";
     }
-    CHECK(encoder.set_radiotext(full));
-    CHECK(!encoder.set_radiotext(full + "e", &error) && error.problem == RdsTextProblem::too_long);
+    CHECK(engine.set_config(config).empty());
+    config.radio_text += "e";
+    CHECK(engine.set_config(config) == std::vector<std::string>{"radiotext_invalid"});
 }
 
 static void test_text_validation() {
@@ -111,82 +131,93 @@ static void test_text_validation() {
     CHECK(rds_text_is_valid("a$b"));
     CHECK(!rds_text_is_valid("a~b"));
     CHECK(!rds_text_is_valid("line\n"));
-    RdsEncoder encoder;
-    CHECK(!encoder.set_ps("NINE CHAR"));
-    CHECK(!encoder.set_radiotext(std::string(65, 'a')));
-    RdsIdentity identity;
-    identity.pty = 32;
-    CHECK(!encoder.set_identity(identity));
+    RdsScheduler engine;
+    RdsConfig config = station();
+    config.pty = 32;
+    CHECK(!engine.set_config(config).empty());
+    CHECK(!engine.configured());
+    CHECK(!engine.next().has_value());
 }
 
 static void test_ps_groups() {
-    RdsEncoder encoder;
-    RdsIdentity identity;
-    identity.pi = 0xE123;
-    identity.pty = 10;
-    identity.tp = true;
-    CHECK(encoder.set_identity(identity));
-    CHECK(encoder.set_ps("NEXUS"));
+    RdsScheduler engine(RdsProfile::kFull);
+    CHECK(engine.set_config(station()).empty());
     const char expected[] = "NEXUS   ";
     for (int segment = 0; segment < 4; ++segment) {
-        const RdsGroup group = encoder.next_group();
-        CHECK(group[0] == 0xE123);
-        CHECK((group[1] >> 11) == 0);             // group 0, version A
-        CHECK(((group[1] >> 10) & 1) == 1);       // TP
-        CHECK(((group[1] >> 5) & 0x1F) == 10);    // PTY
-        CHECK(((group[1] >> 3) & 1) == 1);        // music
-        CHECK((group[1] & 3) == segment);
-        CHECK(((group[1] >> 2) & 1) == (segment == 3 ? 1 : 0));  // stereo bit of the decoder information
-        CHECK(group[2] == 0xE0CD);
-        CHECK(static_cast<char>(group[3] >> 8) == expected[segment * 2]);
-        CHECK(static_cast<char>(group[3] & 0xFF) == expected[segment * 2 + 1]);
+        const RdsGroup group = *engine.next();
+        CHECK(group.info[0] == 0xE123);
+        CHECK((group.info[1] >> 11) == 0);             // group 0, version A
+        CHECK(((group.info[1] >> 10) & 1) == 1);       // TP
+        CHECK(((group.info[1] >> 5) & 0x1F) == 10);    // PTY
+        CHECK(((group.info[1] >> 3) & 1) == 1);        // music
+        CHECK((group.info[1] & 3) == segment);
+        CHECK(((group.info[1] >> 2) & 1) == (segment == 3 ? 1 : 0));  // stereo bit of the decoder information
+        CHECK(group.info[2] == 0xE0CD);
+        CHECK(static_cast<char>(group.info[3] >> 8) == expected[segment * 2]);
+        CHECK(static_cast<char>(group.info[3] & 0xFF) == expected[segment * 2 + 1]);
     }
 }
 
-static void test_radiotext_groups_alternate_with_ps() {
-    RdsEncoder encoder;
-    CHECK(encoder.set_radiotext("Hello"));
-    std::string text;
-    int flag = -1;
+static void test_a_mono_signal_never_announces_stereo() {
+    RdsScheduler engine;
+    engine.set_signal_stereo(false);
+    CHECK(engine.set_config(station()).empty());
     for (int i = 0; i < 4; ++i) {
-        const RdsGroup group = encoder.next_group();
-        if (i % 2 == 0) {
-            CHECK((group[1] >> 12) == 0);
-            continue;
-        }
-        CHECK((group[1] >> 12) == 2);
-        CHECK((group[1] & 0xF) == i / 2);
-        flag = (group[1] >> 4) & 1;
-        for (int block = 2; block < 4; ++block) {
-            text += static_cast<char>(group[static_cast<std::size_t>(block)] >> 8);
-            text += static_cast<char>(group[static_cast<std::size_t>(block)] & 0xFF);
+        CHECK(((engine.next()->info[1] >> 2) & 1) == 0);
+    }
+    // Forgetting the settings does not forget what the signal is.
+    engine.clear();
+    CHECK(!engine.configured() && !engine.next().has_value());
+    CHECK(engine.set_config(station()).empty());
+    for (int i = 0; i < 4; ++i) {
+        CHECK(((engine.next()->info[1] >> 2) & 1) == 0);
+    }
+}
+
+// A name changed and changed back before the next cycle started must not reach the air.
+static void test_a_change_taken_back_is_taken_back() {
+    RdsScheduler engine;
+    RdsConfig config = station();
+    CHECK(engine.set_config(config).empty());
+    engine.next();
+    config.ps = "OTHER";
+    CHECK(engine.set_config(config).empty());
+    config.ps = "NEXUS";
+    CHECK(engine.set_config(config).empty());
+    for (int i = 0; i < 16; ++i) {
+        const RdsGroup group = *engine.next();
+        if ((group.info[1] >> 12) == 0 && (group.info[1] & 3) == 0) {
+            CHECK(group.info[3] == 0x4E45);  // "NE"
         }
     }
-    CHECK(text == "Hello\r  ");
-    // The same text keeps the A/B flag, a different one flips it and starts again at segment 0.
-    CHECK(encoder.set_radiotext("Hello"));
-    CHECK(encoder.set_radiotext("Other"));
-    encoder.next_group();
-    const RdsGroup changed = encoder.next_group();
-    CHECK((changed[1] & 0xF) == 0);
-    CHECK(((changed[1] >> 4) & 1) != flag);
-    // An empty text goes back to 0A alone.
-    CHECK(encoder.set_radiotext(""));
-    CHECK((encoder.next_group()[1] >> 12) == 0);
-    CHECK((encoder.next_group()[1] >> 12) == 0);
+}
+
+// Clock time turned off and on again: the old minute must not look like one that just began.
+static void test_clock_time_turned_on_again_waits_for_the_minute() {
+    RdsScheduler engine(RdsProfile::kFull);
+    RdsConfig config = station();
+    config.clock = true;
+    CHECK(engine.set_config(config).empty());
+    engine.next(600);
+    config.clock = false;
+    CHECK(engine.set_config(config).empty());
+    config.clock = true;
+    CHECK(engine.set_config(config).empty());
+    CHECK((engine.next(1230)->info[1] >> 12) != 4);
+    CHECK((engine.next(1260)->info[1] >> 12) == 4);
 }
 
 static void test_group_bits() {
-    const RdsGroup group{0x1234, 0x0000, 0xE0CD, 0x4142};
+    const RdsGroup group = rds_make_group({0x1234, 0x0000, 0xE0CD, 0x4142});
     const RdsBits bits = rds_group_bits(group);
     const std::uint16_t offsets[4] = {kRdsOffsetA, kRdsOffsetB, kRdsOffsetC, kRdsOffsetD};
     for (std::size_t block = 0; block < 4; ++block) {
-        std::uint32_t word = 0;
+        std::uint32_t received = 0;
         for (std::size_t i = 0; i < 26; ++i) {
-            word = (word << 1) | bits[block * 26 + i];
+            received = (received << 1) | bits[block * 26 + i];
         }
-        CHECK((word >> 10) == group[block]);
-        CHECK((word & 0x3FF) == rds_checkword(group[block], offsets[block]));
+        CHECK((received >> 10) == group.info[block]);
+        CHECK((received & 0x3FF) == rds_checkword(group.info[block], offsets[block]));
     }
 }
 
@@ -200,13 +231,15 @@ static void test_shaped_symbol() {
 }
 
 static void test_modulator_never_goes_beyond_full_scale() {
-    RdsEncoder encoder;
-    encoder.set_ps("PEAK");
-    encoder.set_radiotext("The quick brown fox jumps over the lazy dog 0123456789");
+    RdsScheduler engine(RdsProfile::kFull);
+    RdsConfig config = station();
+    config.ps = "PEAK";
+    config.radio_text = "The quick brown fox jumps over the lazy dog 0123456789";
+    CHECK(engine.set_config(config).empty());
     RdsModulator modulator;
     double highest = 0.0;
     for (int bit = 0; bit < 5000; ++bit) {
-        modulator.next_bit(encoder);
+        modulator.next_bit(engine);
         for (int step = 0; step < 100; ++step) {
             const double value = std::fabs(modulator.value(step / 100.0));
             highest = value > highest ? value : highest;
@@ -214,6 +247,12 @@ static void test_modulator_never_goes_beyond_full_scale() {
     }
     CHECK(highest <= 1.0 + 1.0e-9);
     CHECK(highest > 0.85);
+    // Without settings the engine gives empty periods and the signal dies away.
+    engine.clear();
+    for (int bit = 0; bit < 104 + 2 * RdsModulator::kSpanBits + 1; ++bit) {
+        modulator.next_bit(engine);
+    }
+    CHECK(std::fabs(modulator.value(0.3)) == 0.0);
 }
 
 static void test_reading_utf8_at_the_edges_of_each_length() {
@@ -286,71 +325,52 @@ static void test_a_refused_text_leaves_the_codes_alone() {
 }
 
 static void test_alternative_frequencies() {
-    RdsEncoder encoder;
-    CHECK(encoder.next_group()[2] == 0xE0CD);
-    const std::uint16_t list[] = {876, 995, 1079};
-    CHECK(encoder.set_alternative_frequencies(list, 3));
-    CHECK(encoder.next_group()[2] == 0xE301);  // 227: three follow, then 87.6 MHz
-    CHECK(encoder.next_group()[2] == 0x78CC);  // 99.5 and 107.9 MHz
-    CHECK(encoder.next_group()[2] == 0xE301);
-    const std::uint16_t low[] = {875};
-    const std::uint16_t high[] = {1080};
-    const std::uint16_t twice[] = {900, 900};
-    CHECK(!encoder.set_alternative_frequencies(low, 1));
-    CHECK(!encoder.set_alternative_frequencies(high, 1));
-    CHECK(!encoder.set_alternative_frequencies(twice, 2));
-    CHECK(!encoder.set_alternative_frequencies(nullptr, 1));
-    CHECK(encoder.next_group()[2] == 0x78CC);  // the refused lists changed nothing
-    std::uint16_t many[26];
+    RdsScheduler engine;
+    RdsConfig config = station();
+    config.af = {876, 995, 1079};
+    CHECK(engine.set_config(config).empty());
+    CHECK(word(engine, 2) == 0xE301);  // 227: three follow, then 87.6 MHz
+    CHECK(word(engine, 2) == 0x78CC);  // 99.5 and 107.9 MHz
+    CHECK(word(engine, 2) == 0xE301);
+    for (const std::vector<int>& refused : {std::vector<int>{875}, std::vector<int>{1080}, std::vector<int>{900, 900}}) {
+        config.af = refused;
+        CHECK(engine.set_config(config) == std::vector<std::string>{"af_invalid"});
+    }
+    CHECK(word(engine, 2) == 0x78CC);  // the refused lists changed nothing
+    config.af.clear();
     for (int i = 0; i < 26; ++i) {
-        many[i] = static_cast<std::uint16_t>(876 + i);
+        config.af.push_back(876 + i);
     }
-    CHECK(!encoder.set_alternative_frequencies(many, 26));
-    CHECK(encoder.set_alternative_frequencies(many, 25));
-    CHECK((encoder.next_group()[2] >> 8) == 249);
+    CHECK(!engine.set_config(config).empty());
+    config.af.pop_back();
+    CHECK(engine.set_config(config).empty());
+    CHECK((word(engine, 2) >> 8) == 249);
     for (int i = 0; i < 12; ++i) {
-        encoder.next_group();
+        engine.next();
     }
-    CHECK((encoder.next_group()[2] >> 8) == 249);  // 13 pairs, then again from the start
-    CHECK(encoder.set_alternative_frequencies(nullptr, 0));
-    CHECK(encoder.next_group()[2] == 0xE0CD);
+    CHECK((word(engine, 2) >> 8) == 249);  // 13 pairs, then again from the start
 }
 
 static void test_clock_time_group() {
-    RdsEncoder encoder;
-    RdsIdentity identity;
-    identity.pi = 0xE123;
-    identity.pty = 10;
-    CHECK(encoder.set_identity(identity));
-    RdsClockTime time;
-    time.modified_julian_day = 98765;  // above 15 bits, so that both spare bits of block B are exercised
-    time.hour = 23;
-    time.minute = 59;
-    time.local_offset = -5;
-    CHECK(encoder.set_clock_time(time));
-    const RdsGroup group = encoder.next_group();
-    CHECK(group[0] == 0xE123);
-    CHECK((group[1] >> 11) == 8);  // group 4, version A
-    CHECK(((group[1] >> 5) & 0x1F) == 10);
-    const std::uint32_t day = (static_cast<std::uint32_t>(group[1] & 3) << 15) | (group[2] >> 1);
+    RdsScheduler engine(RdsProfile::kFull);
+    RdsConfig config = station();
+    config.clock = true;
+    config.clock_offset = -5;
+    CHECK(engine.set_config(config).empty());
+    // Day 98765, above 15 bits, so that both spare bits of block B are exercised; 23:59 UTC.
+    const std::uint64_t utc = (98765ULL - 40587ULL) * 86400ULL + 23ULL * 3600ULL + 59ULL * 60ULL;
+    CHECK((engine.next(utc - 1)->info[1] >> 12) == 0);
+    const RdsGroup group = *engine.next(utc);
+    CHECK(group.info[0] == 0xE123);
+    CHECK((group.info[1] >> 11) == 8);  // group 4, version A
+    CHECK(((group.info[1] >> 5) & 0x1F) == 10);
+    const std::uint32_t day = (static_cast<std::uint32_t>(group.info[1] & 3) << 15) | (group.info[2] >> 1);
     CHECK(day == 98765);
-    CHECK((((group[2] & 1) << 4) | (group[3] >> 12)) == 23);
-    CHECK(((group[3] >> 6) & 0x3F) == 59);
-    CHECK(((group[3] >> 5) & 1) == 1);
-    CHECK((group[3] & 0x1F) == 5);
-    CHECK((encoder.next_group()[1] >> 12) == 0);  // sent once
-    time.hour = 24;
-    CHECK(!encoder.set_clock_time(time));
-    time.hour = 0;
-    time.minute = 60;
-    CHECK(!encoder.set_clock_time(time));
-    time.minute = 0;
-    time.local_offset = 29;
-    CHECK(!encoder.set_clock_time(time));
-    time.local_offset = 0;
-    time.modified_julian_day = 0x20000;
-    CHECK(!encoder.set_clock_time(time));
-    CHECK((encoder.next_group()[1] >> 12) == 0);
+    CHECK((((group.info[2] & 1) << 4) | (group.info[3] >> 12)) == 23);
+    CHECK(((group.info[3] >> 6) & 0x3F) == 59);
+    CHECK(((group.info[3] >> 5) & 1) == 1);
+    CHECK((group.info[3] & 0x1F) == 5);
+    CHECK((engine.next(utc)->info[1] >> 12) != 4);  // once a minute
 }
 
 int main() {
@@ -361,7 +381,9 @@ int main() {
     test_refused_characters();
     test_accented_programme_data();
     test_ps_groups();
-    test_radiotext_groups_alternate_with_ps();
+    test_a_mono_signal_never_announces_stereo();
+    test_a_change_taken_back_is_taken_back();
+    test_clock_time_turned_on_again_waits_for_the_minute();
     test_group_bits();
     test_shaped_symbol();
     test_modulator_never_goes_beyond_full_scale();

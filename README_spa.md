@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Pruebas | 59 (`ctest`, `unittest`) |
+| Pruebas | 62 (`ctest`, `unittest`) |
 
 ## Resumen
 
@@ -65,7 +65,7 @@ El procesado de señal que comparten los nodos, separado de la integración de c
 ## Qué hace
 
 - Núcleo C++17 portable sin dependencias de plataforma
-- MPX estéreo con piloto de 19 kHz y RDS (grupos 0A y 2A, enviado solo con identificación de programa, con toda la tabla básica de caracteres) desde fuentes de audio a 44,1, 48, 88,2, 96 kHz o la frecuencia del compuesto, con un limitador de picos opcional apagado por defecto
+- MPX estéreo con piloto de 19 kHz y RDS (el motor RDS único del proyecto: grupos 0A, 2A, 4A, 14A y 14B, enviado solo con ajustes aceptados, con toda la tabla básica de caracteres) desde fuentes de audio a 44,1, 48, 88,2, 96 kHz o la frecuencia del compuesto, con un limitador de picos opcional apagado por defecto
 - Analizador en Python que mide piloto y separación y vuelve a leer el RDS
 
 ## Arquitectura

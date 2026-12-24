@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 59 (`ctest`, `unittest`) |
+| Tests | 62 (`ctest`, `unittest`) |
 
 ## Vue d'ensemble
 
@@ -65,7 +65,7 @@ Le traitement du signal partagé par les nœuds, séparé de l'intégration des 
 ## Ce qu'il fait
 
 - Cœur C++17 portable sans dépendances de plateforme
-- MPX stéréo avec pilote 19 kHz et RDS (groupes 0A et 2A, émis seulement avec un identifiant de programme, tout le jeu de caractères de base) à partir de sources audio à 44,1, 48, 88,2, 96 kHz ou à la fréquence du composite, avec un limiteur de crêtes optionnel désactivé par défaut
+- MPX stéréo avec pilote 19 kHz et RDS (le moteur RDS unique du projet : groupes 0A, 2A, 4A, 14A et 14B, émis seulement avec des réglages acceptés, tout le jeu de caractères de base) à partir de sources audio à 44,1, 48, 88,2, 96 kHz ou à la fréquence du composite, avec un limiteur de crêtes optionnel désactivé par défaut
 - Analyseur Python qui mesure le pilote et la séparation et relit le RDS
 
 ## Architecture

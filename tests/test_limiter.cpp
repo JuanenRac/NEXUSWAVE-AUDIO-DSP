@@ -143,9 +143,11 @@ static MpxConfig with_limiter(bool on) {
     return config;
 }
 
-static RdsIdentity identity() {
-    RdsIdentity value;
+static RdsConfig programme(const char* name, const char* text) {
+    RdsConfig value;
     value.pi = 0xE123;
+    value.ps = name;
+    value.radio_text = text;
     return value;
 }
 
@@ -165,10 +167,8 @@ static void test_quiet_audio_is_the_same_signal_delayed() {
     MpxGenerator on;
     CHECK(off.configure(with_limiter(false)));
     CHECK(on.configure(with_limiter(true)));
-    CHECK(off.rds().set_identity(identity()));
-    CHECK(on.rds().set_identity(identity()));
-    off.rds().set_radiotext("Level test");
-    on.rds().set_radiotext("Level test");
+    CHECK(off.rds().set_config(programme("", "Level test")).empty());
+    CHECK(on.rds().set_config(programme("", "Level test")).empty());
     const std::size_t delay = on.audio_delay() - off.audio_delay();
     CHECK(delay == 192);
     const std::vector<float> plain = run(off, 30000, 1000.0, 0.3, 7000.0, 0.2);
@@ -187,10 +187,8 @@ static void test_loud_audio_never_passes_75_khz_and_leaves_the_pilot_and_the_rds
         MpxGenerator silent;
         CHECK(loud.configure(config));
         CHECK(silent.configure(config));
-        CHECK(loud.rds().set_identity(identity()));
-        CHECK(silent.rds().set_identity(identity()));
-        loud.rds().set_ps("NEXUS FM");
-        silent.rds().set_ps("NEXUS FM");
+        CHECK(loud.rds().set_config(programme("NEXUS FM", "")).empty());
+        CHECK(silent.rds().set_config(programme("NEXUS FM", "")).empty());
         const std::vector<float> with_audio = run(loud, 60000, 15000.0, 1.0, 400.0, -1.0);
         const std::vector<float> without = run(silent, 60000, 15000.0, 0.0, 400.0, 0.0);
         const float share = loud.audio_gain();
@@ -219,8 +217,7 @@ static void test_loud_audio_never_passes_75_khz_and_leaves_the_pilot_and_the_rds
         MpxConfig plain_config = config;
         plain_config.limiter.enabled = false;
         CHECK(plain.configure(plain_config));
-        CHECK(plain.rds().set_identity(identity()));
-        plain.rds().set_ps("NEXUS FM");
+        CHECK(plain.rds().set_config(programme("NEXUS FM", "")).empty());
         const std::vector<float> reference = run(plain, 60000, 15000.0, 0.0, 400.0, 0.0);
         for (std::size_t i = 192; i < without.size(); ++i) {
             CHECK(without[i] == reference[i - 192]);
