@@ -33,12 +33,13 @@ Implement `AudioSource` (`core/audio_source.hpp`):
 ## Settings and data
 
 - `MpxGenerator::configure(MpxConfig)` refuses an invalid configuration and keeps the previous one. It restarts the signal.
-- `MpxGenerator::rds()` gives the `RdsEncoder`: `set_identity`, `set_ps`, `set_radiotext`, `set_alternative_frequencies`, `set_clock_time`. A refused value keeps the previous one. Changes apply from the next group.
-- No RDS is sent without a programme identification (`RdsIdentity::pi` other than 0). It starts at the first sample generated once it is set.
-- PS and RadioText are given as UTF-8. The limits, 8 and 64, count characters, not bytes. Accented letters must be composed (NFC): a letter followed by a combining accent is refused.
-- Both setters take an optional `RdsTextError*` that says why a text was refused, and `rds_text_error_message` puts it into words.
+- `MpxGenerator::rds()` gives the RDS engine (`RdsScheduler`, `core/rds_scheduler.hpp`). `set_config(RdsConfig)` takes all the settings of the station at once and returns the rules they break (empty when accepted); refused settings leave the ones in use. Changes apply from the next group, a new programme name from the next cycle of its four segments. `clear()` stops the RDS.
+- The same settings as text, and the order `rds.apply` that carries them, are read by `rds_parse` and `RdsOrders` (`core/rds_order.hpp`). The format is in `docs/RDS.md` of NEXUSWAVE-NODE-RDS, which uses a locked copy of these `core/rds_*.hpp` files.
+- No RDS is sent until valid settings with a programme identification are accepted. It starts at the first sample generated after that.
+- `MpxGenerator::set_utc_time(seconds)` gives the time of the next sample; the samples move it on. With `clock` on, a 4A group goes out when a minute begins. The library has no clock: without a time there is no 4A group.
+- PS and RadioText are given as UTF-8. The limits, 8 and 64, count characters, not bytes. Accented letters must be composed (NFC): a letter followed by a combining accent is refused. `rds_encode_text` says which character was refused, and `rds_text_error_message` puts it into words.
 - The table is the basic one (G0) of IEC 62106. The dollar is in it; `^`, `` ` `` and `~` are not. Many cheap receivers show only capitals, digits, the space and a few signs.
 - `MpxConfig::limiter` is the peak limiter: `enabled` (off by default), `ceiling`, `attack_ms`, `release_ms`. The values to tune live in `config/mpx.conf`, which `render_mpx --config` reads; a program of the project reads the same file and fills `MpxConfig`. An out-of-range value makes `configure` refuse the whole configuration. With the limiter on, `audio_delay()` grows by the attack time and the whole composite is that much later.
 - `MpxGenerator::counters()` reports samples, limits reached, invalid input, missing frames and what the peak limiter did.
 
-The objects are not thread safe: change settings from the thread that generates, or between calls. `configure` and `set_radiotext` may allocate memory; generating samples does not.
+The objects are not thread safe: change settings from the thread that generates, or between calls. `configure` and `set_config` allocate memory; building an urgent group 14B (when the traffic announcement of another network changes) copies its settings, so it may too.

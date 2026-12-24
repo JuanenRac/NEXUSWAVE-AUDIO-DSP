@@ -178,7 +178,7 @@ class RdsTest(MeasurementCase):
     TEXT = "NEXUSWAVE stage 1: basic RDS from the PC"
 
     def decode(self, *options, quadrature=True):
-        samples = self.render("--pi", "E123", "--pty", 10, "--ps", "NEXUS FM", "--rt", self.TEXT, *options, seconds=2.6)
+        samples = self.render("--pi", "E123", "--pty", 10, "--ps", "NEXUS FM", "--rt", self.TEXT, *options, seconds=4.6)
         _, phase, _ = analyzer.pilot(samples, self.rate, SETTLE)
         groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, phase, quadrature))
         return groups, bad, analyzer.rds_programme(groups)
@@ -220,7 +220,8 @@ class RdsTest(MeasurementCase):
 
 class RdsFrequenciesAndClockTest(MeasurementCase):
     def test_frequencies_and_clock_time_are_read_back(self):
-        samples = self.render("--pi", "E123", "--ps", "NEXUS", "--af", "876,995,1079", "--ct", "98765,23,59,-5", seconds=1.0)
+        samples = self.render("--pi", "E123", "--ps", "NEXUS", "--af", "876,995,1079", "--utc", (98765 - 40587) * 86400 + 23 * 3600 + 58 * 60 + 59,
+                              "--clock-offset", -5, seconds=1.6)
         pilot_phase = analyzer.pilot(samples, self.rate, SETTLE)[1]
         groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, pilot_phase))
         self.assertEqual(bad, 0)
@@ -232,7 +233,7 @@ class RdsFrequenciesAndClockTest(MeasurementCase):
 class RdsCharacterTest(MeasurementCase):
     def decode(self, name, text):
         samples = self.render("--pi", "E123", "--ps-hex", name.encode("utf-8").hex(), "--rt-hex", text.encode("utf-8").hex(),
-                              seconds=3.4)
+                              seconds=6.0)
         _, phase, _ = analyzer.pilot(samples, self.rate, SETTLE)
         groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, phase, True))
         self.assertEqual(bad, 0)

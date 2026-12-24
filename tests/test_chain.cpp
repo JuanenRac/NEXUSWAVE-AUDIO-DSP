@@ -105,15 +105,20 @@ static void test_mono_has_no_pilot_and_silence_stays_silent() {
     }
 }
 
+static RdsConfig programme(const char* name, const char* text) {
+    RdsConfig config;
+    config.pi = 0xE123;
+    config.ps = name;
+    config.radio_text = text;
+    return config;
+}
+
 static void test_levels_stay_inside_full_scale() {
     MpxGenerator generator;
     MpxConfig config;
     config.pre_emphasis_us = 75.0;
     CHECK(generator.configure(config));
-    RdsIdentity identity;
-    identity.pi = 0xE123;
-    CHECK(generator.rds().set_identity(identity));
-    generator.rds().set_radiotext("Level test");
+    CHECK(generator.rds().set_config(programme("", "Level test")).empty());
     for (int i = 0; i < 100000; ++i) {
         const float tone = static_cast<float>(std::sin(2.0 * kPi * 12000.0 * i / 192000.0));
         const float output = generator.sample(tone, -tone);
@@ -189,30 +194,27 @@ static double beside_the_pilot(MpxGenerator& generator, int from, int to) {
 
 static void test_rds_waits_for_the_programme_identification() {
     MpxGenerator generator;
-    generator.rds().set_ps("NEXUS");
-    generator.rds().set_radiotext("No identification yet");
+    // Settings without a programme identification are refused.
+    RdsConfig unnamed = programme("NEXUS", "No identification yet");
+    unnamed.pi = 0;
+    CHECK(!generator.rds().set_config(unnamed).empty());
     CHECK(beside_the_pilot(generator, 0, 5000) < 1.0e-6);
 
     // From the sample that follows the identification, part way through a bit period.
-    RdsIdentity identity;
-    identity.pi = 0xE123;
-    CHECK(generator.rds().set_identity(identity));
+    CHECK(generator.rds().set_config(programme("NEXUS", "No identification yet")).empty());
     // The shaped symbol takes a few bit periods to reach its level.
     CHECK(beside_the_pilot(generator, 5000, 5000 + 6 * 162) > 0.02);
     beside_the_pilot(generator, 5000 + 6 * 162, 10000);
 
     // Taken away, it goes quiet within a few bit periods of 162 samples each.
-    identity.pi = 0;
-    CHECK(generator.rds().set_identity(identity));
+    generator.rds().clear();
     beside_the_pilot(generator, 10000, 10000 + 11 * 162);
     CHECK(beside_the_pilot(generator, 10000 + 11 * 162, 20000) < 1.0e-6);
 }
 
 static void test_rds_starts_with_the_first_sample_when_the_data_is_there() {
     MpxGenerator generator;
-    RdsIdentity identity;
-    identity.pi = 0xE123;
-    CHECK(generator.rds().set_identity(identity));
+    CHECK(generator.rds().set_config(programme("NEXUS", "No identification yet")).empty());
     // The shaped symbol takes a few bit periods to reach its level.
     CHECK(beside_the_pilot(generator, 0, 6 * 162) > 0.02);
 }

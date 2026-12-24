@@ -14,7 +14,8 @@ Method: `tests/render_mpx.cpp` writes the composite of synthetic tones; `referen
 | Residue of the 57 kHz carrier | -79 dB below the RDS level |
 | Audio attenuation at 18 kHz | 21 dB |
 | Audio attenuation at 19 kHz | 72 dB |
-| RDS read back by the analyser, 2.6 s | 29 groups, 0 with errors |
+| RDS read back by the analyser, 4.6 s | 52 groups, 0 with errors |
+| Settings text given as the order `rds.apply`, modulated and read back: PI, PTY, TP, TA, music/speech, decoder identification, name, RadioText, frequencies, clock time and another network | the same as the text |
 | Characters of the RDS table sent in PS or RadioText and read back | 222 of 222 |
 | Full scale at 15 kHz and 400 Hz, 50 microseconds: peak before the limit | 119 % of 75 kHz |
 | Same signal: samples limited | 15 % |
@@ -64,6 +65,6 @@ The C++ tests also check that the ceiling holds for noise and bursts at 128000, 
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.
-- The RDS analyser reads only what the generator writes (groups 0A, 2A and 4A). Nobody else has decoded this signal yet, and no receiver has shown these characters.
+- The RDS analyser reads only what the generator writes (groups 0A, 2A, 4A, 14A and 14B) and was written in this project. No receiver has shown these characters.
 - Spurious products, noise and distortion over the whole band have not been measured, only at chosen frequencies.
 - Occupied bandwidth and multiplex power limits of any regulation have not been checked.

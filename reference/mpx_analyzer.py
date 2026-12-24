@@ -163,6 +163,9 @@ def rds_groups(bits) -> tuple[list[list[int]], int]:
     groups, bad = [], 0
     for at in range(start, len(bits) - 103, 104):
         group = [_block(bits, at + 26 * i, name) for i, name in enumerate("ABCD")]
+        # A group of version B (bit 11 of block B) has offset C' in its third block.
+        if group[1] is not None and group[1] >> 11 & 1:
+            group[2] = _block(bits, at + 52, "C'")
         if None in group:
             bad += 1
         else:
@@ -204,3 +207,52 @@ def rds_programme(groups) -> dict:
             found["radiotext"] = joined.split("\r")[0]
             break
     return found
+
+
+def _frequency(code: int) -> int | None:
+    """Tenths of MHz of an alternative frequency code, or None for a filler or a count."""
+    return 875 + code if 1 <= code <= 204 else None
+
+
+def rds_switches(groups) -> dict:
+    """TA, music/speech and the four bits of the decoder identification of the 0A groups."""
+    found, bits = {}, {}
+    for _, b, _, _ in groups:
+        if b >> 11 == 0:
+            found.update(ta=bool(b >> 4 & 1), music=bool(b >> 3 & 1))
+            bits[b & 3] = b >> 2 & 1
+    if len(bits) == 4:
+        found["di"] = sum(bits[segment] << (3 - segment) for segment in range(4))
+    return found
+
+
+def rds_networks(groups) -> dict:
+    """The other networks announced by the groups 14A and 14B, by their PI."""
+    networks = {}
+    for _, b, c, d in groups:
+        kind = b >> 11
+        if kind not in (28, 29):  # 14A and 14B
+            continue
+        other = networks.setdefault(d, {"tp": False, "name": {}, "frequencies": [], "mapped": [], "switches": []})
+        other["tp"] = bool(b >> 4 & 1)
+        if kind == 29:
+            other["switches"].append(bool(b >> 3 & 1))
+            continue
+        variant = b & 0xF
+        if variant <= 3:
+            other["name"][variant] = rds_text([c >> 8, c & 0xFF])
+        elif variant == 4:
+            for code in (c >> 8, c & 0xFF):
+                frequency = _frequency(code)
+                if frequency is not None and frequency not in other["frequencies"]:
+                    other["frequencies"].append(frequency)
+        elif 5 <= variant <= 8:
+            pair = (_frequency(c >> 8), _frequency(c & 0xFF))
+            if pair not in other["mapped"]:
+                other["mapped"].append(pair)
+        elif variant == 13:
+            other.update(pty=c >> 11, ta=bool(c & 1))
+    for other in networks.values():
+        name = other.pop("name")
+        other["ps"] = "".join(name[i] for i in range(4)) if len(name) == 4 else None
+    return networks
