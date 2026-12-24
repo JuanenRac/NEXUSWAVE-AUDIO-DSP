@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Testes | 70 (`ctest`, `unittest`) |
+| Testes | 74 (`ctest`, `unittest`) |
 
 ## Resumo
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-O processamento de sinal partilhado pelos nós, separado da integração de cada produto. Contém os motores MPX e RDS como bibliotecas, com um modelo de referência e um analisador em Python que mede o sinal. Um primeiro protótipo gera MPX estéreo com RDS básico, experimentado apenas em simulação. Tem ainda o modelo do estado da cadeia de áudio que um nó publica, com o seu texto JSON, verificado contra o contrato do servidor. Tem um processador de áudio para radiodifusão por software (controlo automático de ganho, compressor de três bandas, limitador de picos com antecipação, medidores e perfis com nome; por omissão só atua o limitador), experimentado apenas com sinais inventados num PC. O motor RDS aceita também uma lista de nomes da estação, cada um enviado um certo número de vezes, e pode mudar o RadioText sem inverter a sua marca A/B.
+O processamento de sinal partilhado pelos nós, separado da integração de cada produto. Contém os motores MPX e RDS como bibliotecas, com um modelo de referência e um analisador em Python que mede o sinal. Um primeiro protótipo gera MPX estéreo com RDS básico, experimentado apenas em simulação. Tem ainda o modelo do estado da cadeia de áudio que um nó publica, com o seu texto JSON, verificado contra o contrato do servidor. Tem um processador de áudio para radiodifusão por software (controlo automático de ganho, compressor de três bandas, limitador de picos com antecipação, medidores e perfis com nome; por omissão só atua o limitador), experimentado apenas com sinais inventados num PC. O motor RDS aceita também uma lista de nomes da estação, cada um enviado um certo número de vezes, e pode mudar o RadioText sem inverter a sua marca A/B. Três entradas podem mudar o que vai para o ar, todas desligadas até as definições as ligarem: uma parte do UECP por TCP, linhas do que está a tocar por TCP ou a partir de um ficheiro e um horário de programas; envia também grupos de formato livre e anuncia aplicações de dados abertos (docs/LIVE.md). Experimentado apenas com testes num PC; nada disto transmite.
 
 ## Capturas de ecrã
 
