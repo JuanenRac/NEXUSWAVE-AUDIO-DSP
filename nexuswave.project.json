@@ -17,5 +17,5 @@
   "parent": null,
   "native_version": "0.0.2",
   "build": "cmake -S tests -B build/tests && cmake --build build/tests && ctest --test-dir build/tests",
-  "notes": "First generation prototype: stereo MPX with pilot and basic RDS, measured only in simulation on a PC. Nothing has been tried on real hardware."
+  "notes": "First generation prototype: stereo MPX with pilot and basic RDS, a Python reference model and analyser, the audio chain status model and a software broadcast audio processor, tried only with simulation and made-up signals on a PC. Nothing has been tried on real hardware."
 }
