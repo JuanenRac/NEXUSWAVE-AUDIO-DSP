@@ -16,10 +16,15 @@ endif()
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../core)
 
 enable_testing()
-foreach(name core chain rds rate limiter chain_status chain_status_limits processor modulation rds_station)
+foreach(name core chain rds rate limiter chain_status chain_status_limits processor modulation rds_station rds_live)
   add_executable(test_${name} test_${name}.cpp)
   add_test(NAME ${name} COMMAND test_${name})
 endforeach()
 
 # Writes synthetic composite signals; tests/test_measurements.py measures them.
 add_executable(render_mpx render_mpx.cpp)
+
+# The RDS of a station on a PC, with the TCP inputs; tests/test_rds_live.py drives it.
+if(UNIX)
+  add_executable(rds_live ../host/rds_live.cpp)
+endif()
