@@ -25,13 +25,13 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.2-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.3-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**现状：** 0.0.2 版本。已有首个生成原型：带导频和基本 RDS 的立体声 MPX，仅在 PC 仿真中测量过。尚未在真实硬件上做任何试验。
+**现状：** 0.0.3 版本。已有首个生成原型：带导频和基本 RDS 的立体声 MPX，仅在 PC 仿真中测量过。尚未在真实硬件上做任何试验。
 
 | | |
 |---|---|
