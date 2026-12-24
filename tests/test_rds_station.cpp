@@ -191,9 +191,46 @@ void the_rules_and_the_text_form() {
     }
 }
 
+void a_list_of_names_goes_one_after_the_other() {
+    const RdsParseResult read = rds_parse("nexuswave-rds=1\npi=E2C1\nps_mode=frames\nps_frame=2:RADIO\nps_frame=3:A:B\n");
+    CHECK(read.ok && read.config.framed && read.config.ps_frames.size() == 2);
+    CHECK(read.config.ps_frames[1].repeat == 3 && read.config.ps_frames[1].text == "A:B");
+    CHECK(rds_validate(read.config).empty());
+
+    RdsScheduler scheduler(RdsProfile::kBasic);
+    CHECK(scheduler.set_config(read.config).empty());
+    std::string sent;
+    // Group 0A only: segment in the two low bits of block B, two characters in block D.
+    for (int group = 0; group < 4 * 7; ++group) {
+        const std::optional<RdsGroup> next = scheduler.next();
+        CHECK(next.has_value());
+        sent += static_cast<char>(next->info[3] >> 8);
+        sent += static_cast<char>(next->info[3] & 0xFF);
+    }
+    const std::string first = "RADIO   ";
+    const std::string second = "A:B     ";
+    CHECK(sent == first + first + second + second + second + first + first);
+
+    for (const char* line : {"ps_frame=RADIO", "ps_frame=x:RADIO", "ps_frame=1000:A", "ps_mode=frame"}) {
+        CHECK(!rds_parse(std::string("nexuswave-rds=1\n") + line + "\n").ok);
+    }
+    RdsConfig config = read.config;
+    config.ps_frames[0].repeat = 1;
+    CHECK(rds_validate(config).size() == 1 && rds_validate(config).front() == "ps_frame_invalid");
+    config = read.config;
+    config.ps_frames[0].text = "nine char";
+    CHECK(rds_validate(config).front() == "ps_frame_invalid");
+    config = read.config;
+    config.ps_frames.clear();
+    CHECK(rds_validate(config).front() == "ps_frame_invalid");
+    CHECK(rds_parse("nexuswave-rds=1\nrt_ab=keep\n").config.keep_ab);
+    CHECK(!rds_parse("nexuswave-rds=1\nrt_ab=yes\n").ok);
+}
+
 }  // namespace
 
 int main() {
+    a_list_of_names_goes_one_after_the_other();
     without_the_new_settings_the_rotation_is_the_one_of_before();
     the_fourth_slot_takes_each_kind_in_turn_and_half_of_the_groups_stay_0a();
     the_basic_profiles_send_none_of_them();

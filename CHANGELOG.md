@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- RDS: a list of programme service names, each with the number of times it is sent (`ps_mode=frames` and `ps_frame=REPEAT:TEXT`, at most 40). Used for names that change word by word, in pages or by turns; an older engine refuses a text that has them.
+- RDS: `rt_ab=keep` changes the RadioText without flipping its A/B flag.
+
 ## [0.0.3] - One RDS engine, audio processor and new FM stages
 
 - RDS of a station (`core/rds_config.hpp`, `rds_encoder.hpp`, `rds_scheduler.hpp`): programme type name (group 10A), extended country code and language (1A), long programme name (15A), RadioText Plus with title and artist (3A and 11A) and a sequence of groups chosen by the station. New keys of the settings text: `ptyn`, `ecc`, `lic`, `long_ps`, `rtplus_title`, `rtplus_artist`, `sequence`. Settings without them send the same groups as before. NEXUSWAVE-STUDIO does not edit these keys yet, and an engine older than this one refuses a text that has them.
