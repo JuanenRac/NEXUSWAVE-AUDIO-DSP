@@ -256,3 +256,41 @@ def rds_networks(groups) -> dict:
         name = other.pop("name")
         other["ps"] = "".join(name[i] for i in range(4)) if len(name) == 4 else None
     return networks
+
+
+def rds_station(groups) -> dict:
+    """What the groups 1A, 10A, 15A, 3A and 11A say: country and language codes, programme type name, long name and the
+    RadioText Plus tags. Only what the signal carries is in the result."""
+    found, name, long_name, plus_groups = {}, {}, {}, set()
+    for _, b, c, d in groups:
+        kind, version_b = b >> 12, b >> 11 & 1
+        if version_b:
+            continue
+        if kind == 1:
+            variant = c >> 12 & 7
+            if variant == 0:
+                found["ecc"] = c & 0xFF
+            elif variant == 3:
+                found["lic"] = c & 0xFFF
+        elif kind == 10:
+            name[b & 1] = rds_text([c >> 8, c & 0xFF, d >> 8, d & 0xFF])
+        elif kind == 15:
+            long_name[b & 7] = bytes([c >> 8, c & 0xFF, d >> 8, d & 0xFF])
+        elif kind == 3 and d == 0x4BD7:
+            plus_groups.add(b & 0x1F)
+        elif b >> 11 in plus_groups:
+            # Content types of six bits, starts of six, lengths of six and five.
+            tags = ((b & 7) << 3 | c >> 13, c >> 7 & 0x3F, c >> 1 & 0x3F), ((c & 1) << 5 | d >> 11, d >> 5 & 0x3F, d & 0x1F)
+            found["rtplus"] = {"toggle": b >> 4 & 1, "running": b >> 3 & 1,
+                               "tags": [(kind_, start, more + 1) for kind_, start, more in tags if kind_]}
+    if len(name) == 2:
+        found["ptyn"] = name[0] + name[1]
+    joined = b""
+    for segment in range(8):
+        if segment not in long_name:
+            break
+        joined += long_name[segment]
+        if b"\r" in joined or segment == 7:
+            found["long_ps"] = joined.split(b"\r")[0].decode("utf-8")
+            break
+    return found

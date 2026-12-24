@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- RDS of a station (`core/rds_config.hpp`, `rds_encoder.hpp`, `rds_scheduler.hpp`): programme type name (group 10A), extended country code and language (1A), long programme name (15A), RadioText Plus with title and artist (3A and 11A) and a sequence of groups chosen by the station. New keys of the settings text: `ptyn`, `ecc`, `lic`, `long_ps`, `rtplus_title`, `rtplus_artist`, `sequence`. Settings without them send the same groups as before. NEXUSWAVE-STUDIO does not edit these keys yet, and an engine older than this one refuses a text that has them.
 - Treble limiter that knows the pre-emphasis (`core/hf_limiter.hpp`, `hf_limiter`): a channel that would pass full scale after it gets less pre-emphasis for that moment instead of being clipped. Off by default.
 - Composite clipper (`core/composite_clipper.hpp`, `composite_clipper`, `clipper_drive_db`): more level for the same deviation; what it takes away is filtered so that it stays off the 19 kHz pilot and the RDS. Off by default; to be used with the peak limiter.
 - Multiplex power of ITU-R BS.412 (`core/mpx_power.hpp`): `MpxGenerator::power()` reads the last 60 s in dBr, and an optional limiter (`power_limit`, `power_limit_dbr`) turns down the audio part so that no 60 s goes over the limit; it delays the composite by 100 ms. Off by default.

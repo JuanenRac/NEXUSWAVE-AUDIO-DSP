@@ -85,7 +85,7 @@ Once, by hand and not in the tests: 12 s of composite with audio, made from `tes
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.
-- The RDS analyser reads only what the generator writes (groups 0A, 2A, 4A, 14A and 14B) and was written in this project; see above for the one comparison with another decoder. No receiver has shown these characters.
+- The RDS analyser reads only what the generator writes (groups 0A, 1A, 2A, 3A, 4A, 10A, 11A, 14A, 14B and 15A) and was written in this project; see above for the one comparison with another decoder. No receiver has shown these characters.
 - Spurious products, noise and distortion over the whole band have not been measured, only at chosen frequencies.
 - The multiplex power follows the definition of ITU-R BS.412 as arithmetic; no certified meter has read it. Occupied bandwidth has not been checked.
 - The composite clipper and the treble limiter have not been listened to, and their cost on a node chip has not been measured.
