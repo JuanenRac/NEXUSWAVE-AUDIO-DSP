@@ -78,6 +78,8 @@ The treble limiter pays for the clipping it avoids with brightness: in the two-t
 
 Once, by hand and not in the tests: 12 s of composite with audio, made from `tests/vectors/station.rds` as the order `rds.apply`, were decoded by redsea 1.3.1 (an external decoder, used as it is and not part of this project). It read PI, PTY, TP, TA, music/speech, the decoder identification, the programme name, the accented RadioText, the alternative frequencies, the clock time with its offset and the other network (name, frequencies, mapped frequency, PTY and TA) as the text says.
 
+Once more, the same way, for the station groups: 30 s of composite with audio made from `tests/vectors/station_extras.rds`, decoded by redsea 1.3.1. It read the country (from PI and the extended country code `E2`: Spain), the language (`0A`: Spanish), the programme type name, the long name with its accented letters, the RadioText Plus announcement and both tags (item title and item artist, with the text they point at).
+
 ## Limits of these figures
 
 - The peak limiter is measured on a few synthetic signals. Its effect on how music sounds, and the products it adds on programme material, have not been measured or listened to.
