@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The project manifest and the texts of the README files (eight languages) describe what the repository does today in place of calling it a skeleton.
 - README (eight languages): the quick facts give the number of automated tests. The list of repositories includes NEXUSWAVE-IOS.
 - README (eight languages): describe the broadcast audio processor, which is software tried with made-up signals only.
 - Audio processor in software (`core/audio_processor.hpp`): input gain, gated AGC, three-band compressor (Linkwitz-Riley crossover, linked in stereo), output gain and a look-ahead peak limiter that no sample passes, with meters and their JSON text. Named profiles as strict text (`core/processor_profile.hpp`, with `safe`, `speech` and `music`) and as files (`core/profile_file.hpp`). By default only the limiter is on. Host tests with made-up signals (`tests/test_processor.cpp`), notes in `docs/PROCESSOR.md`. Checked in simulation on a PC only.
