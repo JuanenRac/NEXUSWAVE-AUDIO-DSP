@@ -78,6 +78,8 @@ The treble limiter pays for the clipping it avoids with brightness: in the two-t
 
 Once, by hand and not in the tests: 12 s of composite with audio, made from `tests/vectors/station.rds` as the order `rds.apply`, were decoded by redsea 1.3.1 (an external decoder, used as it is and not part of this project). It read PI, PTY, TP, TA, music/speech, the decoder identification, the programme name, the accented RadioText, the alternative frequencies, the clock time with its offset and the other network (name, frequencies, mapped frequency, PTY and TA) as the text says.
 
+Once more, the same way, for the station groups: 30 s of composite with audio made from `tests/vectors/station_extras.rds`, decoded by redsea 1.3.1. It read the country (from PI and the extended country code `E2`: Spain), the language (`0A`: Spanish), the programme type name, the long name with its accented letters, the RadioText Plus announcement and both tags (item title and item artist, with the text they point at).
+
 ## Limits of these figures
 
 - The peak limiter is measured on a few synthetic signals. Its effect on how music sounds, and the products it adds on programme material, have not been measured or listened to.
@@ -85,7 +87,7 @@ Once, by hand and not in the tests: 12 s of composite with audio, made from `tes
 
 - The separation is that of the arithmetic. An analogue output will be far lower and must be measured.
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.
-- The RDS analyser reads only what the generator writes (groups 0A, 2A, 4A, 14A and 14B) and was written in this project; see above for the one comparison with another decoder. No receiver has shown these characters.
+- The RDS analyser reads only what the generator writes (groups 0A, 1A, 2A, 3A, 4A, 10A, 11A, 14A, 14B and 15A) and was written in this project; see above for the one comparison with another decoder. No receiver has shown these characters.
 - Spurious products, noise and distortion over the whole band have not been measured, only at chosen frequencies.
 - The multiplex power follows the definition of ITU-R BS.412 as arithmetic; no certified meter has read it. Occupied bandwidth has not been checked.
 - The composite clipper and the treble limiter have not been listened to, and their cost on a node chip has not been measured.

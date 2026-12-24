@@ -57,6 +57,24 @@ class RdsChainTest(MeasurementCase):
         self.assertEqual(len(flags(groups[:first])), 1)
         self.assertEqual(flags(after), {1 - next(iter(flags(groups[:first])))})
 
+    def test_the_station_groups_are_read_back(self):
+        groups = self.receive("--settings", STATION.with_name("station_extras.rds"), seconds=11.0)
+        found = analyzer.rds_station(groups)
+        plus = found.pop("rtplus")
+        self.assertEqual(found, {"ecc": 0xE2, "lic": 0x0A, "ptyn": "Tangos  ", "long_ps": "Radio \u00d1and\u00fa de Yecla"})
+        self.assertEqual(plus, {"toggle": 0, "running": 1, "tags": [(1, 7, 6), (4, 17, 13)]})
+        programme = analyzer.rds_programme(groups)
+        self.assertEqual(programme["ps"], "NEXUS FM")
+        self.assertEqual(programme["radiotext"], "Ahora: Volver de Carlos Gardel")
+
+    def test_a_sequence_of_the_station_is_followed(self):
+        text = STATION.with_name("station_extras.rds").read_text(encoding="utf-8") + "sequence=0A,0A,10A\n"
+        groups = self.receive("--settings", self.settings("sequence.rds", text), seconds=2.6)
+        kinds = [b >> 12 for _, b, _, _ in groups]
+        self.assertEqual(set(kinds), {0, 10})
+        start = kinds.index(10)
+        self.assertEqual(kinds[start:start + 6], [10, 0, 0, 10, 0, 0])
+
     def test_refused_settings_stop_the_tool(self):
         for text in ("nexuswave-rds=1\npi=0001\n", "nexuswave-rds=1\ncolour=red\n"):
             with self.assertRaises(subprocess.CalledProcessError):

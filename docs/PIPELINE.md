@@ -60,11 +60,17 @@ The converter works between the nominal rates, and so does the rest of this libr
 
 - No RDS is sent until a programme identification (PI) is set: there is no default and 0 means not set. The first group starts at the first sample generated after that; with the shaped symbols it reaches its level about four bit periods (3.4 ms) later. `rds().clear()` stops it at the next bit period. The share of the RDS in the deviation stays reserved meanwhile.
 
-- One engine (`core/rds_scheduler.hpp`) keeps the settings of the station and says which group goes next: 0A, 2A, 0A, 14A in turn; without other networks the slot of 14A carries RadioText too, and a slot with nothing to say becomes 0A. NEXUSWAVE-NODE-RDS uses a locked copy of it.
+- One engine (`core/rds_scheduler.hpp`) keeps the settings of the station and says which group goes next: 0A, 2A, 0A and a fourth slot, which takes in turn what there is to say among 14A (RadioText again when there is no other network), 10A, 1A, 15A and 11A; a slot with nothing to say becomes 0A, so half of the groups or more are 0A. With none of the settings of 10A, 1A, 15A and 11A the order is 0A, 2A, 0A, 14A.
+- A `sequence` in the settings (up to 32 group types, at least two in five of them 0A) replaces that order; clock time and the urgent 14B still go first. NEXUSWAVE-NODE-RDS uses a locked copy of it.
 - Group 0A: programme name (static or scrolling), alternative frequencies (method A, up to 25 between 87.6 and 107.9 MHz), traffic flags, music/speech and the decoder identification. A mono composite never announces the stereo bit.
 - Group 2A: RadioText, with the A/B flag flipped when the text changes.
 - Group 4A: date, time and local offset when a minute begins, only if the caller gives the time.
 - Groups 14A and 14B: other networks, with an urgent 14B when their traffic announcement changes.
+- Group 1A: extended country code (`ecc`) and language identification code (`lic`); no programme item number.
+- Group 10A: programme type name (`ptyn`), with its A/B flag.
+- Group 15A: long programme name (`long_ps`), up to 32 bytes of UTF-8.
+- Groups 3A and 11A: RadioText Plus, with the title and the artist of what plays (`rtplus_title`, `rtplus_artist`), each a part of the RadioText; the toggle bit flips when they change.
+- With every one of them on air, at 11.4 groups a second, a tag group goes about every 1.8 s, each of the two codes every 3.5 s, the type name is complete in 3.5 s and a long name of 32 bytes in 14 s; a sequence gives them more.
 - Check words, differential coding and shaped biphase symbols at 1187.5 bit/s.
 - Texts use the whole basic character set of the standard (`core/rds_charset.hpp`), with accented letters and ñ. A character that is not in it is refused, never replaced.
 
@@ -73,6 +79,6 @@ The converter works between the nominal rates, and so does the rest of this libr
 - Other source rates, such as 176.4 kHz.
 - Compression inside the composite chain: the AGC and the multiband compressor are a separate stage in front of it ([PROCESSOR.md](PROCESSOR.md)). Without the peak limiter on, the two limits above are plain clipping and add distortion and out-of-band products.
 - Composite output filter and everything analogue.
-- The rest of RDS: ECC, traffic announcements from data, the other code tables and enhanced RadioText, more profiles.
+- The rest of RDS: traffic announcements from data, the programme item number, the other code tables, enhanced RadioText, other open data applications, TMC, the UECP protocol, more profiles.
 
 No conformity with any standard is claimed: the figures come from a simulation on a PC.
