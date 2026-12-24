@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- CI: a push starts the workflows only on `main`, so a pull request is no longer checked twice.
 - RDS: a list of programme service names, each with the number of times it is sent (`ps_mode=frames` and `ps_frame=REPEAT:TEXT`, at most 40). Used for names that change word by word, in pages or by turns; an older engine refuses a text that has them.
 - RDS: `rt_ab=keep` changes the RadioText without flipping its A/B flag.
 
