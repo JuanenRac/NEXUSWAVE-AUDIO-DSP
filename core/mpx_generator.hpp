@@ -95,6 +95,9 @@ public:
         utc_samples_ = 0;
     }
 
+    // Takes the time away, for a clock that can no longer be trusted: no more groups 4A until it is given again.
+    void clear_utc_time() { utc_at_.reset(); }
+
     // Share of the full deviation left to the audio after the pilot and the RDS. The share of the RDS stays reserved while it
     // waits for a programme identification, so that the audio level does not jump when it starts.
     float audio_gain() const {

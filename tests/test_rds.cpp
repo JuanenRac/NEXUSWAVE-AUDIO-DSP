@@ -207,6 +207,46 @@ static void test_clock_time_turned_on_again_waits_for_the_minute() {
     CHECK((engine.next(1260)->info[1] >> 12) == 4);
 }
 
+// The fourth slot: RadioText when there is no other network to announce, group 14A when there is one.
+static void test_radiotext_takes_the_free_slot_of_the_other_networks() {
+    RdsScheduler engine(RdsProfile::kFull);
+    RdsConfig config = station();
+    config.radio_text = "A message for the free slot";
+    config.other_networks.clear();
+    CHECK(engine.set_config(config).empty());
+    for (int i = 0; i < 16; ++i) {
+        CHECK((engine.next()->info[1] >> 12) == ((i % 2) == 0 ? 0 : 2));
+    }
+    RdsOtherNetwork other;
+    other.pi = 0xC202;
+    other.ps = "OTHER";
+    config.other_networks = {other};
+    CHECK(engine.set_config(config).empty());
+    const unsigned types[4] = {0, 2, 0, 14};
+    for (int i = 0; i < 16; ++i) {
+        CHECK((engine.next()->info[1] >> 12) == types[i % 4]);
+    }
+    // With no RadioText either, both free slots are the name.
+    config.other_networks.clear();
+    config.radio_text.clear();
+    CHECK(engine.set_config(config).empty());
+    for (int i = 0; i < 8; ++i) {
+        CHECK((engine.next()->info[1] >> 12) == 0);
+    }
+}
+
+// Time that goes away and comes back: no group 4A until a new minute begins.
+static void test_clock_time_waits_after_the_time_was_lost() {
+    RdsScheduler engine(RdsProfile::kFull);
+    RdsConfig config = station();
+    config.clock = true;
+    CHECK(engine.set_config(config).empty());
+    engine.next(600);
+    CHECK((engine.next()->info[1] >> 12) != 4);
+    CHECK((engine.next(1230)->info[1] >> 12) != 4);
+    CHECK((engine.next(1260)->info[1] >> 12) == 4);
+}
+
 static void test_group_bits() {
     const RdsGroup group = rds_make_group({0x1234, 0x0000, 0xE0CD, 0x4142});
     const RdsBits bits = rds_group_bits(group);
@@ -384,6 +424,8 @@ int main() {
     test_a_mono_signal_never_announces_stereo();
     test_a_change_taken_back_is_taken_back();
     test_clock_time_turned_on_again_waits_for_the_minute();
+    test_radiotext_takes_the_free_slot_of_the_other_networks();
+    test_clock_time_waits_after_the_time_was_lost();
     test_group_bits();
     test_shaped_symbol();
     test_modulator_never_goes_beyond_full_scale();

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- RadioText also takes the slot of the enhanced other networks when there is no other network to announce, so it goes in one group of every two and 64 characters take about 2.8 s instead of 5.6 s. With other networks it stays one of every four.
+- `MpxGenerator::clear_utc_time` takes the time away: no more clock time groups until it is given again, and then the next one waits for a new minute.
 - One RDS engine for the project: the settings, validation, group builders and scheduler of NEXUSWAVE-NODE-RDS now live here (`core/rds_config.hpp`, `rds_group.hpp`, `rds_encoder.hpp`, `rds_scheduler.hpp`, `rds_order.hpp`) and feed the modulator, which adds groups 14A and 14B, scrolling name and the order `rds.apply`. The old encoder of groups 0A, 2A and 4A (`core/rds_groups.hpp`) is gone: `MpxGenerator::rds()` takes an `RdsConfig` with `set_config`, and `set_utc_time` replaces `set_clock_time`. RadioText now goes in one group of every four, not one of two.
 - Test of the whole chain (`tests/test_rds_chain.py`): the settings text, as the order `rds.apply`, is modulated and read back from the composite by the Python analyser, which now reads group 14 and the offset C' of version B groups. `render_mpx` takes `--settings`, `--then`, `--utc` and `--clock-offset` (in place of `--ct`). Simulation on a PC only.
 - Fixed in the engine: a programme name changed and changed back before its cycle began could still go on air; turning the clock time off and on again could send it in the middle of a minute.
