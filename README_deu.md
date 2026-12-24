@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 62 (`ctest`, `unittest`) |
+| Tests | 70 (`ctest`, `unittest`) |
 
 ## Überblick
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produktintegration. Sie enthält die MPX- und die RDS-Engine als Bibliotheken mit einem Python-Referenzmodell und einem Analysator, der das Signal misst. Ein erster Prototyp erzeugt Stereo-MPX mit einfachem RDS und ist nur in der Simulation erprobt. Außerdem enthält es das Modell des Zustands der Audiokette, den ein Knoten veröffentlicht, mit seinem JSON-Text, geprüft gegen den Vertrag des Servers. Es hat einen Rundfunk-Audioprozessor in Software (automatische Verstärkungsregelung, Dreiband-Kompressor, vorausschauender Spitzenbegrenzer, Anzeigen und benannte Profile; ab Werk ist nur der Begrenzer an), nur mit erfundenen Signalen am PC erprobt.
+Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produktintegration. Sie enthält die MPX- und die RDS-Engine als Bibliotheken mit einem Python-Referenzmodell und einem Analysator, der das Signal misst. Ein erster Prototyp erzeugt Stereo-MPX mit einfachem RDS und ist nur in der Simulation erprobt. Außerdem enthält es das Modell des Zustands der Audiokette, den ein Knoten veröffentlicht, mit seinem JSON-Text, geprüft gegen den Vertrag des Servers. Es hat einen Rundfunk-Audioprozessor in Software (automatische Verstärkungsregelung, Dreiband-Kompressor, vorausschauender Spitzenbegrenzer, Anzeigen und benannte Profile; ab Werk ist nur der Begrenzer an), nur mit erfundenen Signalen am PC erprobt. Die RDS-Engine nimmt außerdem eine Liste von Sendernamen an, jeder mit seiner Anzahl an Wiederholungen, und kann den RadioText ändern, ohne das A/B-Kennzeichen umzuschalten.
 
 ## Bildschirmfotos
 
