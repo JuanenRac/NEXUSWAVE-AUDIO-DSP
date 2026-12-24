@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Test | 59 (`ctest`, `unittest`) |
+| Test | 62 (`ctest`, `unittest`) |
 
 ## Panoramica
 
@@ -65,7 +65,7 @@ L'elaborazione del segnale condivisa dai nodi, separata dall'integrazione dei pr
 ## Cosa fa
 
 - Nucleo C++17 portabile senza dipendenze di piattaforma
-- MPX stereo con pilota a 19 kHz e RDS (gruppi 0A e 2A, inviato solo con un identificativo di programma, l'intero set di caratteri di base) da sorgenti audio a 44,1, 48, 88,2, 96 kHz o alla frequenza del composito, con un limitatore di picco opzionale spento per impostazione predefinita
+- MPX stereo con pilota a 19 kHz e RDS (l'unico motore RDS del progetto: gruppi 0A, 2A, 4A, 14A e 14B, inviato solo con impostazioni accettate, l'intero set di caratteri di base) da sorgenti audio a 44,1, 48, 88,2, 96 kHz o alla frequenza del composito, con un limitatore di picco opzionale spento per impostazione predefinita
 - Analizzatore Python che misura pilota e separazione e rilegge l'RDS
 
 ## Architettura

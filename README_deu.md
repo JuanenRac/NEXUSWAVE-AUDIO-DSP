@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 59 (`ctest`, `unittest`) |
+| Tests | 62 (`ctest`, `unittest`) |
 
 ## Überblick
 
@@ -65,7 +65,7 @@ Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produ
 ## Was es tut
 
 - Portabler C++17-Kern ohne Plattformabhängigkeiten
-- Stereo-MPX mit 19-kHz-Pilotton und RDS (Gruppen 0A und 2A, nur mit Programmkennung gesendet, vollständiger Basis-Zeichensatz) aus Audioquellen mit 44,1, 48, 88,2, 96 kHz oder der Composite-Rate, mit optionalem Spitzenbegrenzer, der standardmäßig aus ist
+- Stereo-MPX mit 19-kHz-Pilotton und RDS (die einzige RDS-Engine des Projekts: Gruppen 0A, 2A, 4A, 14A und 14B, nur mit angenommenen Einstellungen gesendet, vollständiger Basis-Zeichensatz) aus Audioquellen mit 44,1, 48, 88,2, 96 kHz oder der Composite-Rate, mit optionalem Spitzenbegrenzer, der standardmäßig aus ist
 - Python-Analysator, der Pilotton und Kanaltrennung misst und das RDS zurückliest
 
 ## Architektur
