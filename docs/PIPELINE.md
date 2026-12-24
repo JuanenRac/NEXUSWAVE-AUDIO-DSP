@@ -46,7 +46,7 @@ The converter works between the nominal rates, and so does the rest of this libr
 
 - No RDS is sent until a programme identification (PI) is set: there is no default and 0 means not set. The first group starts at the first sample generated after that; with the shaped symbols it reaches its level about four bit periods (3.4 ms) later. `rds().clear()` stops it at the next bit period. The share of the RDS in the deviation stays reserved meanwhile.
 
-- One engine (`core/rds_scheduler.hpp`) keeps the settings of the station and says which group goes next: 0A, 2A, 0A, 14A in turn, a slot with nothing to say becoming 0A. NEXUSWAVE-NODE-RDS uses a locked copy of it.
+- One engine (`core/rds_scheduler.hpp`) keeps the settings of the station and says which group goes next: 0A, 2A, 0A, 14A in turn; without other networks the slot of 14A carries RadioText too, and a slot with nothing to say becomes 0A. NEXUSWAVE-NODE-RDS uses a locked copy of it.
 - Group 0A: programme name (static or scrolling), alternative frequencies (method A, up to 25 between 87.6 and 107.9 MHz), traffic flags, music/speech and the decoder identification. A mono composite never announces the stereo bit.
 - Group 2A: RadioText, with the A/B flag flipped when the text changes.
 - Group 4A: date, time and local offset when a minute begins, only if the caller gives the time.
