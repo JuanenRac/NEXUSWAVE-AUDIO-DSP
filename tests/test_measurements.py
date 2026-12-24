@@ -338,6 +338,75 @@ class LimiterTest(MeasurementCase):
         self.assertLessEqual(peak, 0.5 + 1e-6)
 
 
+class ModulationTest(MeasurementCase):
+    """Treble limiter, composite clipper and multiplex power, on made-up tones."""
+
+    def test_the_treble_limiter_in_place_of_the_clipping(self):
+        options = ("--left", 15000, 1, "--right", 400, 1, "--pi", "E123", "--limiter", "on")
+        self.render(*options)
+        before = int(self.counters["audio_clipped"])
+        samples = self.render(*options, "--set", "hf_limiter", "on")
+        report("hf_limiter_full_scale_clipped_without", 100 * before / (2 * len(samples)), "% of the samples")
+        report("hf_limiter_full_scale_clipped_with", int(self.counters["audio_clipped"]), "samples")
+        self.assertGreater(before, 0)
+        self.assertEqual(int(self.counters["audio_clipped"]), 0)
+        self.assertEqual(int(self.counters["audio_limited"]), 0)
+        level, _, _ = analyzer.pilot(samples, self.rate, SETTLE)
+        self.assertAlmostEqual(level, PILOT, delta=0.002)
+
+    def test_distortion_of_two_tones_with_the_treble_limiter(self):
+        # 400 Hz and 10 kHz on both channels: together they pass full scale only after the pre-emphasis.
+        def products(switch):
+            body = self.render("--left", 400, 0.55, "--right", 400, 0.55, "--add", 10000, 0.45, "--mono", "--no-rds",
+                               "--set", "hf_limiter", switch, seconds=0.425)[SETTLE:]
+            tone = analyzer.level(body, self.rate, 10000)
+            worst = max(analyzer.level(body, self.rate, hz) for hz in (9200, 10800, 8400, 11600))
+            return analyzer.decibels(worst / tone)
+
+        clipped = products("off")
+        limited = products("on")
+        report("two_tone_products_clipping", clipped, "dB")
+        report("two_tone_products_treble_limiter", limited, "dB")
+        self.assertLess(limited, clipped - 20)
+
+    def rms(self, samples):
+        body = samples[SETTLE:]
+        return math.sqrt(sum(value * value for value in body) / len(body))
+
+    def test_the_composite_clipper_adds_level_and_spares_pilot_and_rds(self):
+        options = ("--left", 997, 0.6, "--right", 4513, 0.6, "--pre-emphasis", 50, "--pi", "E123", "--ps", "NEXUS FM",
+                   "--limiter", "on", "--set", "hf_limiter", "on")
+        plain = self.render(*options, "--set", "composite_clipper", "off", seconds=2.6)
+        plain_peak, plain_rms = max(map(abs, plain)), self.rms(plain)
+        samples = self.render(*options, "--set", "composite_clipper", "on", "--set", "clipper_drive_db", 3, seconds=2.6)
+        self.assertGreater(int(self.counters["clipper_clipped"]), 0)
+        self.assertLessEqual(max(map(abs, samples)), 1.0 + 1e-6)
+        self.assertLessEqual(plain_peak, 1.0 + 1e-6)
+        gain = analyzer.decibels(self.rms(samples) / plain_rms)
+        report("composite_clipper_rms_gain_at_3_dB_drive", gain, "dB")
+        self.assertGreater(gain, 0.5)
+        level, phase, _ = analyzer.pilot(samples, self.rate, SETTLE)
+        report("composite_clipper_pilot_level", 100 * level, "% of 75 kHz")
+        self.assertAlmostEqual(level, PILOT, delta=0.001)
+        groups, bad = analyzer.rds_groups(analyzer.rds_bits(samples, self.rate, phase, True))
+        report("composite_clipper_rds_groups", len(groups), "groups")
+        report("composite_clipper_rds_groups_with_errors", bad, "groups")
+        self.assertGreaterEqual(len(groups), 24)
+        self.assertEqual(bad, 0)
+
+    def test_the_multiplex_power_limiter(self):
+        options = ("--left", 997, 0.9, "--right", 997, 0.9, "--pre-emphasis", 0, "--pi", "E123")
+        self.render(*options, seconds=3.0)
+        free = float(self.counters["power_dbr"])
+        self.render(*options, "--set", "power_limit", "on", seconds=20.0)
+        held = float(self.counters["power_dbr"])
+        report("multiplex_power_free", free, "dBr")
+        report("multiplex_power_limited", held, "dBr")
+        self.assertGreater(free, 5)
+        self.assertLessEqual(held, 0.0)
+        self.assertGreater(held, -0.5)
+
+
 class ConfigFileTest(MeasurementCase):
     """The settings come from the file of the project, not from the code."""
 

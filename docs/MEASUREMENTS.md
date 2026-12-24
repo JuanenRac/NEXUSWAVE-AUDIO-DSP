@@ -58,6 +58,22 @@ Synthetic signals through `render_mpx --limiter on` (`LimiterTest` and `ConfigFi
 
 The C++ tests also check that the ceiling holds for noise and bursts at 128000, 192000, 228000 and 768000 Hz, with ceilings of 0.5, 0.8 and 1 and attack times of 0.2, 1 and 5 ms; that the pilot and the RDS are the same samples with or without loud audio; and that the gain comes back after a loud passage.
 
+## Treble limiter, composite clipper, multiplex power and true peak
+
+Made-up tones through the generator and the processor (`ModulationTest` in `tests/test_measurements.py`, `tests/test_modulation.cpp`), 50 microseconds of pre-emphasis. The comparison is with this library with the stage off; no other program has been run on the same signals.
+
+| Quantity | Stage off | Stage on |
+|---|---|---|
+| Full scale 15 kHz and 400 Hz in opposite phase: channel samples clipped | 48 % | 0 |
+| 400 Hz (0.55) and 10 kHz (0.45) on both channels: strongest product at 8.4 to 11.6 kHz, under the 10 kHz tone | -27 dB | -119 dB (-39 dB with an attack of 1 ms) |
+| 997 Hz and 4513 Hz with 3 dB of clipper drive, both with the peak and treble limiters: RMS of the composite | reference | +1.57 dB, at the same peak of 75 kHz |
+| Same, clipper on: pilot level, RDS groups with errors | | 9.000 %, 0 of 29 |
+| Loud 997 Hz tone, multiplex power | +9.99 dBr | -0.04 dBr (limit 0, 20 s on air) |
+| Sine at a quarter of 48 kHz through the processor, ceiling -1 dB: peak between samples | -0.00 dB | -1.00 dB |
+| Loud noise under 15 kHz, same | +0.38 dB | -0.97 dB |
+
+The treble limiter pays for the clipping it avoids with brightness: in the two-tone case, where the input already is at full scale, the 10 kHz tone keeps none of its pre-emphasis. The multiplex power limiter was also driven on its own for minutes with steady, stepped and silent passages: no window of 60 s, in steps of 100 ms, went over the limit. The reference for the peaks between samples is a 128 sample sinc at 64 points per sample written in the test.
+
 ## The RDS read by another decoder
 
 Once, by hand and not in the tests: 12 s of composite with audio, made from `tests/vectors/station.rds` as the order `rds.apply`, were decoded by redsea 1.3.1 (an external decoder, used as it is and not part of this project). It read PI, PTY, TP, TA, music/speech, the decoder identification, the programme name, the accented RadioText, the alternative frequencies, the clock time with its offset and the other network (name, frequencies, mapped frequency, PTY and TA) as the text says.
@@ -71,4 +87,5 @@ Once, by hand and not in the tests: 12 s of composite with audio, made from `tes
 - The receiver is ideal: it knows the exact sample rate and takes the pilot phase from the whole record.
 - The RDS analyser reads only what the generator writes (groups 0A, 2A, 4A, 14A and 14B) and was written in this project; see above for the one comparison with another decoder. No receiver has shown these characters.
 - Spurious products, noise and distortion over the whole band have not been measured, only at chosen frequencies.
-- Occupied bandwidth and multiplex power limits of any regulation have not been checked.
+- The multiplex power follows the definition of ITU-R BS.412 as arithmetic; no certified meter has read it. Occupied bandwidth has not been checked.
+- The composite clipper and the treble limiter have not been listened to, and their cost on a node chip has not been measured.

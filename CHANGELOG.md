@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Treble limiter that knows the pre-emphasis (`core/hf_limiter.hpp`, `hf_limiter`): a channel that would pass full scale after it gets less pre-emphasis for that moment instead of being clipped. Off by default.
+- Composite clipper (`core/composite_clipper.hpp`, `composite_clipper`, `clipper_drive_db`): more level for the same deviation; what it takes away is filtered so that it stays off the 19 kHz pilot and the RDS. Off by default; to be used with the peak limiter.
+- Multiplex power of ITU-R BS.412 (`core/mpx_power.hpp`): `MpxGenerator::power()` reads the last 60 s in dBr, and an optional limiter (`power_limit`, `power_limit_dbr`) turns down the audio part so that no 60 s goes over the limit; it delays the composite by 100 ms. Off by default.
+- True peak in the audio processor (`true_peak`, `core/true_peak.hpp`): the limiter holds the peaks between samples too. Off by default; a node with an older copy of the library refuses a profile that names it.
+- `render_mpx` takes `--set KEY VALUE` and `--add HZ AMPLITUDE`. Host and measurement tests of the four stages (`tests/test_modulation.cpp`, `ModulationTest`), figures in `docs/MEASUREMENTS.md`. Simulation on a PC only; nothing has been listened to or run on a chip.
 - RadioText also takes the slot of the enhanced other networks when there is no other network to announce, so it goes in one group of every two and 64 characters take about 2.8 s instead of 5.6 s. With other networks it stays one of every four.
 - `MpxGenerator::clear_utc_time` takes the time away: no more clock time groups until it is given again, and then the next one waits for a new minute.
 - One RDS engine for the project: the settings, validation, group builders and scheduler of NEXUSWAVE-NODE-RDS now live here (`core/rds_config.hpp`, `rds_group.hpp`, `rds_encoder.hpp`, `rds_scheduler.hpp`, `rds_order.hpp`) and feed the modulator, which adds groups 14A and 14B, scrolling name and the order `rds.apply`. The old encoder of groups 0A, 2A and 4A (`core/rds_groups.hpp`) is gone: `MpxGenerator::rds()` takes an `RdsConfig` with `set_config`, and `set_utc_time` replaces `set_clock_time`. RadioText now goes in one group of every four, not one of two.

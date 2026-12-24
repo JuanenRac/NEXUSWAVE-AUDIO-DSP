@@ -11,7 +11,7 @@
 5. Output gain, the drive into the limiter.
 6. Look-ahead peak limiter, linked in stereo: the gain is already down when the peak arrives, so no sample leaves above the ceiling. The output is the limiter attack time behind the input (`delay()`).
 
-It works on sample values. Peaks between two samples can be higher than the ceiling, and the pre-emphasis of the MPX generator raises the high frequencies after this processor: the limiter of the composite (see [PIPELINE.md](PIPELINE.md)) still has its job.
+It works on sample values: peaks between two samples can be higher than the ceiling. With `true_peak` on, the limiter also reads the signal at eight points per sample (a 32 sample windowed sinc, `core/true_peak.hpp`) and holds those, at the cost of 16 samples more of delay and more work per sample. A node built with an older copy of this library refuses a profile that names `true_peak`. The pre-emphasis of the MPX generator raises the high frequencies after this processor: the limiter of the composite (see [PIPELINE.md](PIPELINE.md)) still has its job.
 
 ## Safe defaults
 
@@ -42,6 +42,7 @@ With the default settings only the limiter is on, at -1 dBFS: below that the aud
 | `ceiling_db` | -1 | -12 to 0 | highest sample that leaves the limiter, dBFS |
 | `limiter_attack_ms` | 1.5 | 0.2 to 5 | look-ahead and fall time of the gain |
 | `limiter_release_ms` | 100 | 10 to 1000 | time the gain takes to come back |
+| `true_peak` | off | on, off | the limiter looks at the peaks between samples too |
 
 `configure(settings, sample_rate)` refuses settings out of range or not a number and keeps the previous ones. An accepted call restarts the signal, so a change of profile empties the look-ahead: do it between programmes, or expect a very short gap.
 
