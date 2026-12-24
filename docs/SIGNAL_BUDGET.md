@@ -14,4 +14,4 @@ The composite sample rate is 192000 Hz by default; 128000 to 768000 Hz are accep
 
 The RDS signal is scaled to the highest peak that any sequence of bits can produce, so it never goes over its share.
 
-The audio that reaches full scale after the pre-emphasis is clipped, and the filter after it can overshoot. A loud high tone with pre-emphasis is limited heavily: see `MEASUREMENTS.md`. The peak limiter (`PIPELINE.md`, off by default) lowers the gain of the audio part ahead of the peak instead; the pilot and the RDS keep their share either way.
+The audio that reaches full scale after the pre-emphasis is clipped, and the filter after it can overshoot. A loud high tone with pre-emphasis is limited heavily: see `MEASUREMENTS.md`. The treble limiter (`PIPELINE.md`, off by default) takes away pre-emphasis instead, and the peak limiter lowers the gain of the audio part ahead of the peak; the pilot and the RDS keep their share either way.

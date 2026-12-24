@@ -1,11 +1,13 @@
 // NEXUSWAVE-AUDIO-DSP - writes the composite of synthetic tones to a file of 32-bit floats, for the measurements.
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
 //
-// render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--pre-emphasis US]
+// render_mpx OUTPUT [--rate HZ] [--source-rate HZ] [--converted] [--seconds S] [--left HZ AMPLITUDE] [--right HZ AMPLITUDE] [--add HZ AMPLITUDE] [--pre-emphasis US]
 //            [--mono] [--no-rds] [--in-phase] [--pi HEX] [--pty N] [--ps TEXT] [--rt TEXT]
 //            [--ps-hex HEX] [--rt-hex HEX] [--af LIST] [--utc SECONDS] [--clock-offset N] [--settings FILE] [--then S FILE] [--pi-at S] [--config FILE] [--limiter on|off] [--limiter-ceiling F]
-//            [--limiter-attack MS] [--limiter-release MS]
+//            [--limiter-attack MS] [--limiter-release MS] [--set KEY VALUE]
 //
+// --add puts one more tone on both channels.
+// --set gives any key of the configuration file.
 // --config reads the settings of the generator from a file (config/mpx.conf is the one of the project); the options after it win.
 // --pi-at gives the programme identification of --pi only after S seconds, as a configuration that arrives late would.
 //
@@ -39,6 +41,12 @@ public:
     Tones(std::uint32_t rate, double left_hz, double left, double right_hz, double right)
         : rate_(rate), left_hz_(left_hz), left_(left), right_hz_(right_hz), right_(right) {}
 
+    // A second tone, the same on both channels.
+    void add(double hz, double peak) {
+        both_hz_ = hz;
+        both_ = peak;
+    }
+
     std::uint32_t sample_rate() const override { return rate_; }
 
     std::size_t read(StereoFrame* frames, std::size_t count) override {
@@ -47,6 +55,9 @@ public:
             const double time = static_cast<double>(at_) / rate_;
             frames[i].left = static_cast<float>(left_ * std::sin(two_pi * left_hz_ * time));
             frames[i].right = static_cast<float>(right_ * std::sin(two_pi * right_hz_ * time));
+            const float more = static_cast<float>(both_ * std::sin(two_pi * both_hz_ * time));
+            frames[i].left += more;
+            frames[i].right += more;
         }
         return count;
     }
@@ -57,6 +68,8 @@ private:
     double left_;
     double right_hz_;
     double right_;
+    double both_hz_ = 0.0;
+    double both_ = 0.0;
     unsigned long long at_ = 0;
 };
 
@@ -73,6 +86,20 @@ bool apply_setting(MpxConfig& config, const std::string& key, const std::string&
         config.limiter.attack_ms = static_cast<float>(std::atof(value.c_str()));
     } else if (key == "limiter_release_ms") {
         config.limiter.release_ms = static_cast<float>(std::atof(value.c_str()));
+    } else if (key == "hf_limiter" || key == "composite_clipper" || key == "power_limit") {
+        if (value != "on" && value != "off") {
+            return false;
+        }
+        (key == "hf_limiter" ? config.hf_limiter.enabled : key == "composite_clipper" ? config.clipper.enabled : config.power_limit.enabled) =
+            value == "on";
+    } else if (key == "hf_limiter_attack_ms") {
+        config.hf_limiter.attack_ms = static_cast<float>(std::atof(value.c_str()));
+    } else if (key == "hf_limiter_release_ms") {
+        config.hf_limiter.release_ms = static_cast<float>(std::atof(value.c_str()));
+    } else if (key == "clipper_drive_db") {
+        config.clipper.drive_db = static_cast<float>(std::atof(value.c_str()));
+    } else if (key == "power_limit_dbr") {
+        config.power_limit.limit_dbr = static_cast<float>(std::atof(value.c_str()));
     } else {
         return false;
     }
@@ -165,12 +192,14 @@ int main(int argc, char** argv) {
     double left = 0.0;
     double right_hz = 1000.0;
     double right = 0.0;
+    double both_hz = 0.0;
+    double both = 0.0;
     std::uint32_t source_rate = 0;
     bool converted_only = false;
     double pi_at = 0.0;
     for (int i = 2; i < argc; ++i) {
         const std::string name = argv[i];
-        const int needed = name == "--left" || name == "--right" || name == "--then" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" || name == "--converted" ? 0 : 1;
+        const int needed = name == "--left" || name == "--right" || name == "--add" || name == "--then" || name == "--set" ? 2 : name == "--mono" || name == "--no-rds" || name == "--in-phase" || name == "--converted" ? 0 : 1;
         if (i + needed >= argc) {
             std::fprintf(stderr, "render_mpx: %s needs a value\n", name.c_str());
             return 2;
@@ -190,6 +219,9 @@ int main(int argc, char** argv) {
         } else if (name == "--right") {
             right_hz = std::atof(value);
             right = std::atof(argv[i + 2]);
+        } else if (name == "--add") {
+            both_hz = std::atof(value);
+            both = std::atof(argv[i + 2]);
         } else if (name == "--config") {
             if (!read_config_file(config, value)) {
                 return 2;
@@ -199,6 +231,11 @@ int main(int argc, char** argv) {
                                     : name == "--limiter-attack" ? "limiter_attack_ms" : "limiter_release_ms";
             if (!apply_setting(config, key, value)) {
                 std::fprintf(stderr, "render_mpx: %s does not understand %s\n", name.c_str(), value);
+                return 2;
+            }
+        } else if (name == "--set") {
+            if (!apply_setting(config, value, argv[i + 2])) {
+                std::fprintf(stderr, "render_mpx: --set %s does not understand %s\n", value, argv[i + 2]);
                 return 2;
             }
         } else if (name == "--pre-emphasis") {
@@ -281,6 +318,7 @@ int main(int argc, char** argv) {
         generator.set_utc_time(*utc);
     }
     Tones tones(source_rate != 0 ? source_rate : config.sample_rate, left_hz, left, right_hz, right);
+    tones.add(both_hz, both);
     RateConvertingSource source(tones, config.sample_rate);
     if (!source.valid()) {
         std::fprintf(stderr, "render_mpx: unsupported source rate\n");
@@ -332,10 +370,12 @@ int main(int argc, char** argv) {
     const bool written = std::fwrite(composite.data(), sizeof(float), composite.size(), file) == composite.size();
     const bool closed = std::fclose(file) == 0;
     const MpxCounters& counters = generator.counters();
-    std::printf("samples=%llu audio_clipped=%llu audio_limited=%llu delay=%zu peak=%.6f limiter_reduced=%llu limiter_clipped=%llu limiter_lowest_gain=%.6f\n",
+    std::printf("samples=%llu audio_clipped=%llu audio_limited=%llu delay=%zu peak=%.6f limiter_reduced=%llu limiter_clipped=%llu limiter_lowest_gain=%.6f hf_reduced=%llu hf_lowest_share=%.6f clipper_clipped=%llu power_lowest_gain=%.6f power_dbr=%.3f\n",
                 static_cast<unsigned long long>(counters.samples), static_cast<unsigned long long>(counters.audio_clipped),
                 static_cast<unsigned long long>(counters.audio_limited), generator.audio_delay(), static_cast<double>(counters.peak),
                 static_cast<unsigned long long>(counters.limiter_reduced), static_cast<unsigned long long>(counters.limiter_clipped),
-                static_cast<double>(counters.limiter_lowest_gain));
+                static_cast<double>(counters.limiter_lowest_gain), static_cast<unsigned long long>(counters.hf_reduced),
+                static_cast<double>(counters.hf_lowest_share), static_cast<unsigned long long>(counters.clipper_clipped),
+                static_cast<double>(counters.power_lowest_gain), generator.power().dbr());
     return written && closed ? 0 : 1;
 }
