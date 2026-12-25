@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 74 (`ctest`, `unittest`) |
+| Tests | 75 (`ctest`, `unittest`) |
 
 ## Vue d'ensemble
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Le traitement du signal partagé par les nœuds, séparé de l'intégration des produits. Il contient les moteurs MPX et RDS sous forme de bibliothèques, avec un modèle de référence et un analyseur en Python qui mesure le signal. Un premier prototype génère du MPX stéréo avec RDS de base, essayé uniquement en simulation. Il contient aussi le modèle de l'état de la chaîne audio qu'un nœud publie, avec son texte JSON, vérifié par rapport au contrat du serveur. Il contient un processeur audio de radiodiffusion logiciel (contrôle automatique de gain, compresseur à trois bandes, limiteur de crêtes à anticipation, indicateurs et profils nommés ; par défaut seul le limiteur agit), essayé uniquement avec des signaux inventés sur PC. Le moteur RDS accepte aussi une liste de noms de station, chacun envoyé un certain nombre de fois, et peut changer le RadioText sans basculer son drapeau A/B. Trois entrées peuvent changer ce qui passe à l'antenne, toutes désactivées tant que les réglages ne les activent pas : une partie d'UECP sur TCP, des lignes du titre en cours sur TCP ou depuis un fichier et une grille des programmes ; le moteur envoie aussi des groupes au format libre et annonce des applications de données ouvertes (docs/LIVE.md). Essayé uniquement avec des tests sur PC ; rien ici n'émet.
+Le traitement du signal partagé par les nœuds, séparé de l'intégration des produits. Il contient les moteurs MPX et RDS sous forme de bibliothèques, avec un modèle de référence et un analyseur en Python qui mesure le signal. Un premier prototype génère du MPX stéréo avec RDS de base, essayé uniquement en simulation. Il contient aussi le modèle de l'état de la chaîne audio qu'un nœud publie, avec son texte JSON, vérifié par rapport au contrat du serveur. Il contient un processeur audio de radiodiffusion logiciel (contrôle automatique de gain, compresseur à trois bandes, limiteur de crêtes à anticipation, indicateurs et profils nommés ; par défaut seul le limiteur agit), essayé uniquement avec des signaux inventés sur PC. Le moteur RDS accepte aussi une liste de noms de station, chacun envoyé un certain nombre de fois, et peut changer le RadioText sans basculer son drapeau A/B. Trois entrées peuvent changer ce qui passe à l'antenne, toutes désactivées tant que les réglages ne les activent pas : une partie d'UECP sur TCP, des lignes du titre en cours sur TCP ou depuis un fichier et une grille des programmes ; le moteur envoie aussi des groupes au format libre et annonce des applications de données ouvertes (docs/LIVE.md). Essayé uniquement avec des tests sur PC ; rien ici n'émet. Il a aussi les messages routiers (TMC) et les alertes d’urgence (EWS), tous deux désactivés d’origine et essayés avec aucun récepteur (docs/TMC_EWS.md).
 
 ## Captures d'écran
 

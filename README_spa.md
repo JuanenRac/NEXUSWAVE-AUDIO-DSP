@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Pruebas | 74 (`ctest`, `unittest`) |
+| Pruebas | 75 (`ctest`, `unittest`) |
 
 ## Resumen
 
 NEXUSWAVE es una plataforma modular de nodos, subsistemas y herramientas para generar, procesar, distribuir, supervisar y controlar radiodifusión FM analógica. Trabaja con MPX en banda base; no genera ni amplifica RF.
 
-El procesado de señal que comparten los nodos, separado de la integración de cada producto. Contiene los motores MPX y RDS como bibliotecas, con un modelo de referencia y un analizador en Python que mide la señal. Un primer prototipo genera MPX estéreo con RDS básico, probado solo en simulación. También tiene el modelo del estado de la cadena de audio que publica un nodo, con su texto JSON, comprobado contra el contrato del servidor. Tiene un procesador de audio para radiodifusión por software (control automático de ganancia, compresor de tres bandas, limitador de picos con anticipación, medidores y perfiles con nombre; por defecto solo actúa el limitador), probado solo con señales inventadas en un PC. El motor RDS admite además una lista de nombres de emisora, cada uno enviado varias veces, y puede cambiar el RadioText sin invertir su marca A/B. Tres entradas pueden cambiar lo que sale al aire, todas apagadas hasta que los ajustes las encienden: una parte de UECP por TCP, líneas de lo que está sonando por TCP o desde un fichero y un horario de programas; además envía grupos de formato libre y anuncia aplicaciones de datos abiertos (docs/LIVE.md). Probado solo con pruebas en un PC; nada de esto transmite.
+El procesado de señal que comparten los nodos, separado de la integración de cada producto. Contiene los motores MPX y RDS como bibliotecas, con un modelo de referencia y un analizador en Python que mide la señal. Un primer prototipo genera MPX estéreo con RDS básico, probado solo en simulación. También tiene el modelo del estado de la cadena de audio que publica un nodo, con su texto JSON, comprobado contra el contrato del servidor. Tiene un procesador de audio para radiodifusión por software (control automático de ganancia, compresor de tres bandas, limitador de picos con anticipación, medidores y perfiles con nombre; por defecto solo actúa el limitador), probado solo con señales inventadas en un PC. El motor RDS admite además una lista de nombres de emisora, cada uno enviado varias veces, y puede cambiar el RadioText sin invertir su marca A/B. Tres entradas pueden cambiar lo que sale al aire, todas apagadas hasta que los ajustes las encienden: una parte de UECP por TCP, líneas de lo que está sonando por TCP o desde un fichero y un horario de programas; además envía grupos de formato libre y anuncia aplicaciones de datos abiertos (docs/LIVE.md). Probado solo con pruebas en un PC; nada de esto transmite. También tiene mensajes de tráfico (TMC) y avisos de emergencia (EWS), ambos apagados de fábrica y sin probar con ningún receptor (docs/TMC_EWS.md).
 
 ## Capturas de pantalla
 
