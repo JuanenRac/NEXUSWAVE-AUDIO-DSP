@@ -79,6 +79,6 @@ The converter works between the nominal rates, and so does the rest of this libr
 - Other source rates, such as 176.4 kHz.
 - Compression inside the composite chain: the AGC and the multiband compressor are a separate stage in front of it ([PROCESSOR.md](PROCESSOR.md)). Without the peak limiter on, the two limits above are plain clipping and add distortion and out-of-band products.
 - Composite output filter and everything analogue.
-- The rest of RDS: traffic announcements from data, the programme item number, the other code tables, enhanced RadioText, other open data applications, TMC, the UECP protocol, more profiles.
+- The rest of RDS: traffic announcements from data, the programme item number, the other code tables, enhanced RadioText, other open data applications, the rest of the UECP protocol, more profiles.
 
 No conformity with any standard is claimed: the figures come from a simulation on a PC.

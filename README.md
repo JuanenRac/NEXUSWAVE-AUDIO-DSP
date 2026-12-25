@@ -35,13 +35,13 @@ GPL-3.0-or-later - see LICENSE
 
 | | |
 |---|---|
-| Tests | 74 (`ctest`, `unittest`) |
+| Tests | 75 (`ctest`, `unittest`) |
 
 ## Overview
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-The signal processing shared by the nodes, separate from the integration of any product. It holds the MPX engine and the RDS engine as libraries, with a Python reference model and analyser that measures the signal. A first prototype generates stereo MPX with basic RDS, tried only in simulation. It also holds the model of the audio chain status that a node publishes, with its JSON text, checked against the server contract. It has a broadcast audio processor in software (automatic gain control, three-band compressor, look-ahead peak limiter, meters and named profiles; by default only the limiter is on), tried only with made-up signals on a PC. The RDS engine also takes a list of station names, each sent a number of times, and can change the RadioText without flipping its A/B flag. Three inputs can change what is on air, all off until the settings switch them on: a part of UECP over TCP, now playing lines over TCP or from a file, and a timetable of programmes; it also sends free format groups and announces open data applications (docs/LIVE.md). Tried with host tests on a PC only; nothing here transmits.
+The signal processing shared by the nodes, separate from the integration of any product. It holds the MPX engine and the RDS engine as libraries, with a Python reference model and analyser that measures the signal. A first prototype generates stereo MPX with basic RDS, tried only in simulation. It also holds the model of the audio chain status that a node publishes, with its JSON text, checked against the server contract. It has a broadcast audio processor in software (automatic gain control, three-band compressor, look-ahead peak limiter, meters and named profiles; by default only the limiter is on), tried only with made-up signals on a PC. The RDS engine also takes a list of station names, each sent a number of times, and can change the RadioText without flipping its A/B flag. Three inputs can change what is on air, all off until the settings switch them on: a part of UECP over TCP, now playing lines over TCP or from a file, and a timetable of programmes; it also sends free format groups and announces open data applications (docs/LIVE.md). Tried with host tests on a PC only; nothing here transmits. It also has traffic messages (TMC) and emergency warnings (EWS), both off from the factory and not tried with any receiver (docs/TMC_EWS.md).
 
 ## Screenshots
 

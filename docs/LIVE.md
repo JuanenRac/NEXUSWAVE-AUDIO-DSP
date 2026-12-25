@@ -1,5 +1,7 @@
 # What changes while on air
 
+Traffic messages and emergency warnings are in [TMC_EWS.md](TMC_EWS.md).
+
 The RDS engine sends what the settings of the station say. Over them, three things can change what is on air. Each one is **off** until the settings switch it on, and nothing here transmits.
 
 Order of precedence, from the lowest: settings of the station, timetable, now playing, UECP. New settings of the station drop what the two inputs had given. Settings that break a rule are never put on air: the ones in use stay.

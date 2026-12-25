@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- RDS: traffic message channel (TMC, ALERT-C): group 3A announces the service and groups 8A carry single and multiple group messages and the provider name. New keys `tmc*` of the settings text, off by default; own implementation from the public standards, without location table or event list; full profile only. No receiver has decoded it.
+- RDS: emergency warnings (EWS): warning channel identification in group 1A variant 7, warnings in group 9A and programme types 31 (alarm) and 30 (test). New keys `ews*`, off by default; a restart never restores an alarm. No receiver has decoded it.
+- RDS: `rds_block_b` moved to `core/rds_group.hpp`; new `core/rds_tmc.hpp` and `core/rds_ews.hpp`, which a locked copy of the engine needs too. An older engine refuses a settings text with the new keys. Contract in `docs/TMC_EWS.md`.
+
 ## [0.0.4] - UECP, now playing and scheduled RDS
 
 - The UECP and "now playing" inputs (ports 5401 and 5402) take connections only from private, link-local or loopback addresses. Giving an allowed address stays optional: empty means any host of the local network.
