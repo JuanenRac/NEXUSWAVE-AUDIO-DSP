@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Less processor time for the audio low-pass filter and for the composite clipper: each now reads its history in one piece. The output is the same, bit for bit (checked on a PC).
+- `rds_live` sleeps until the next group is due or something arrives, instead of waking every 2 ms, and after a computer has slept it goes on at its pace instead of sending the missed groups at once.
+- The TCP inputs refuse a socket that `select()` cannot watch (a program that holds very many files), which would have written outside its set.
+- More host tests: the two filters against the plain sum of their taps, and the TCP inputs with no socket number left.
+
 ## [0.0.5] - Traffic messages and emergency warnings of RDS
 
 - RDS: an emergency alarm or test (EWS) now ends by itself, after 30 minutes from the factory; `ews_max_min` changes the limit (1 to 1440) or removes it (`0`). Checked with host tests only; no receiver has been tried.
