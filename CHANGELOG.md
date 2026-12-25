@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.5] - Traffic messages and emergency warnings of RDS
+
 - RDS: an emergency alarm or test (EWS) now ends by itself, after 30 minutes from the factory; `ews_max_min` changes the limit (1 to 1440) or removes it (`0`). Checked with host tests only; no receiver has been tried.
 - RDS: traffic message channel (TMC, ALERT-C): group 3A announces the service and groups 8A carry single and multiple group messages and the provider name. New keys `tmc*` of the settings text, off by default; own implementation from the public standards, without location table or event list; full profile only. No receiver has decoded it.
 - RDS: emergency warnings (EWS): warning channel identification in group 1A variant 7, warnings in group 9A and programme types 31 (alarm) and 30 (test). New keys `ews*`, off by default; a restart never restores an alarm. No receiver has decoded it.

@@ -25,13 +25,13 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.4-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Ponto da situação:** versão 0.0.4. Existe um primeiro protótipo de geração, MPX estéreo com piloto e RDS básico, medido apenas em simulação num PC. Nada foi experimentado em hardware real.
+**Ponto da situação:** versão 0.0.5. Existe um primeiro protótipo de geração, MPX estéreo com piloto e RDS básico, medido apenas em simulação num PC. Nada foi experimentado em hardware real.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 O NEXUSWAVE é uma plataforma modular de nós, subsistemas e ferramentas para gerar, processar, distribuir, supervisionar e controlar a radiodifusão FM analógica. Trabalha com MPX em banda base; não gera nem amplifica RF.
 
-O processamento de sinal partilhado pelos nós, separado da integração de cada produto. Contém os motores MPX e RDS como bibliotecas, com um modelo de referência e um analisador em Python que mede o sinal. Um primeiro protótipo gera MPX estéreo com RDS básico, experimentado apenas em simulação. Tem ainda o modelo do estado da cadeia de áudio que um nó publica, com o seu texto JSON, verificado contra o contrato do servidor. Tem um processador de áudio para radiodifusão por software (controlo automático de ganho, compressor de três bandas, limitador de picos com antecipação, medidores e perfis com nome; por omissão só atua o limitador), experimentado apenas com sinais inventados num PC. O motor RDS aceita também uma lista de nomes da estação, cada um enviado um certo número de vezes, e pode mudar o RadioText sem inverter a sua marca A/B. Três entradas podem mudar o que vai para o ar, todas desligadas até as definições as ligarem: uma parte do UECP por TCP, linhas do que está a tocar por TCP ou a partir de um ficheiro e um horário de programas; envia também grupos de formato livre e anuncia aplicações de dados abertos (docs/LIVE.md). Experimentado apenas com testes num PC; nada disto transmite. Tem também mensagens de trânsito (TMC) e avisos de emergência (EWS), ambos desligados de fábrica e não experimentados com nenhum recetor (docs/TMC_EWS.md).
+O processamento de sinal partilhado pelos nós, separado da integração de cada produto. Contém os motores MPX e RDS como bibliotecas, com um modelo de referência e um analisador em Python que mede o sinal. Um primeiro protótipo gera MPX estéreo com RDS básico, experimentado apenas em simulação. Tem ainda o modelo do estado da cadeia de áudio que um nó publica, com o seu texto JSON, verificado contra o contrato do servidor. Tem um processador de áudio para radiodifusão por software (controlo automático de ganho, compressor de três bandas, limitador de picos com antecipação, medidores e perfis com nome; por omissão só atua o limitador), experimentado apenas com sinais inventados num PC. O motor RDS aceita também uma lista de nomes da estação, cada um enviado um certo número de vezes, e pode mudar o RadioText sem inverter a sua marca A/B. Três entradas podem mudar o que vai para o ar, todas desligadas até as definições as ligarem: uma parte do UECP por TCP, linhas do que está a tocar por TCP ou a partir de um ficheiro e um horário de programas; envia também grupos de formato livre e anuncia aplicações de dados abertos (docs/LIVE.md). Experimentado apenas com testes num PC; nada disto transmite. Tem também mensagens de trânsito (TMC) e avisos de emergência (EWS), ambos desligados de fábrica e não experimentados com nenhum recetor (docs/TMC_EWS.md). Um alarme ou teste de emergência termina sozinho ao fim de um tempo configurável (30 minutos de fábrica, até 1440; 0 não impõe limite), contado em grupos emitidos; verificado apenas com testes em PC, sem recetor.
 
 ## Capturas de ecrã
 
