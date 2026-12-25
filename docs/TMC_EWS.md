@@ -49,9 +49,10 @@ A message stays on air while it is in the settings. Every 16 turns of TMC, betwe
 | `ews` | 0 | 1 allows everything below |
 | `ews_id` | empty | warning channel identification, three hexadecimal digits, sent in group 1A variant 7 |
 | `ews_alarm` | `off` | `test` sends programme type 30, `alarm` sends 31, and both send the warnings |
+| `ews_max_min` | 30 | minutes an alarm or a test lasts before it ends by itself, 1 to 1440; `0` sets no limit |
 | `ews_message` | none | `BB:CCCC:DDDD` in hexadecimal: five bits of block B and blocks C and D of a group 9A; at most 8 |
 
-While an alarm or a test is on, its programme type replaces the one of the settings, the timetable and UECP. Group 9A goes at once and then one in every four groups. Nothing ends an alarm by itself: whoever started it sends `ews_alarm=off`. A restart through `RdsOrders` never brings a warning back: the kept settings are restored with the alarm off.
+While an alarm or a test is on, its programme type replaces the one of the settings, the timetable and UECP. Group 9A goes at once and then one in every four groups. An alarm or a test ends by itself after `ews_max_min` minutes, or earlier when whoever started it sends `ews_alarm=off`. The time is counted in groups on air (about 11.4 a second), so it needs no clock and stands still while the RDS output is off. Settings that only repeat the alarm while it is on (the timetable, another RadioText) do not add time; after it has run out, new settings of the station with the alarm start it again. A restart through `RdsOrders` never brings a warning back: the kept settings are restored with the alarm off.
 
 While `tmc=1` the station cannot use 8A as a free group or open data application, nor 9A while `ews=1`, nor 1A while there is an `ews_id`.
 
@@ -60,5 +61,5 @@ While `tmc=1` the station cannot use 8A as a free group or open data application
 - **Settings:** the keys above travel inside `arguments.settings` of the order `rds.apply`; there is no new order. Errors added to the `nack` reason: `tmc_invalid`, `tmc_message_invalid`, `ews_invalid`. A settings text is at most 8192 bytes.
 - **Older engines** refuse a whole text that has any of these keys. Do not send them to a node that has not the new engine.
 - **Nodes with a locked copy of `core/rds_*.hpp`:** copy `rds_tmc.hpp` and `rds_ews.hpp` too and add them to the lock; `rds_block_b` moved from `rds_encoder.hpp` to `rds_group.hpp`.
-- **Server:** validate with the same ranges before sending; ask for an explicit confirmation and a specific permission to set `ews_alarm` to `alarm` or `test`, and record who did it.
-- **Studio, screens and apps:** one switch for TMC and one for EWS, both off; the alarm as a separate action with confirmation, showing clearly while it is on; texts in the eight languages; say that no receiver has been tried.
+- **Server:** validate with the same ranges before sending; ask for an explicit confirmation and a specific permission to set `ews_alarm` to `alarm` or `test`, record who did it, and end it at its time limit too.
+- **Studio, screens and apps:** one switch for TMC and one for EWS, both off; the alarm as a separate action with confirmation, showing clearly while it is on, with its time limit; texts in the eight languages; say that no receiver has been tried.
