@@ -206,6 +206,32 @@ void a_restart_does_not_bring_a_warning_back() {
     CHECK(engine.config().ews.on && engine.config().ews.alarm == RdsAlarm::kOff && pty_of(*engine.next()) == 0);
 }
 
+void a_warning_ends_by_itself_when_its_time_runs_out() {
+    const std::string set = "pty=10\news=1\news_message=00:0000:0000\n";
+    const std::string alarm = set + "ews_alarm=alarm\n";
+    CHECK(read(set).ews.max_min == 30);
+    CHECK(refused("ews_max_min=-1\n", "ews_invalid"));
+    CHECK(refused("ews_max_min=1441\n", "ews_invalid"));
+    CHECK(rds_ews_groups(read(set + "ews_max_min=1\n").ews) == 685);
+    RdsScheduler engine(RdsProfile::kFull);
+    CHECK(engine.set_config(read(alarm + "ews_max_min=1\n")).empty());
+    for (const RdsGroup& group : take(engine, 400)) CHECK(pty_of(group) == 31);
+    // The same settings again, as the timetable repeats them, give no more time.
+    CHECK(engine.set_config(read(alarm + "ews_max_min=1\n")).empty());
+    for (const RdsGroup& group : take(engine, 285)) CHECK(pty_of(group) == 31);
+    for (const RdsGroup& group : take(engine, 40)) CHECK(type_of(group) != 9 && pty_of(group) == 10);
+    CHECK(engine.warning_expired() && engine.config().ews.alarm == RdsAlarm::kOff);
+    CHECK(engine.set_config(read(alarm + "ews_max_min=1\n")).empty());
+    for (const RdsGroup& group : take(engine, 8)) CHECK(pty_of(group) == 10);
+    // New settings of the station start it again.
+    engine.rearm_warning();
+    CHECK(engine.set_config(read(alarm + "ews_max_min=1\n")).empty());
+    CHECK(pty_of(*engine.next()) == 31 && !engine.warning_expired());
+    CHECK(engine.set_config(read(set)).empty());
+    CHECK(engine.set_config(read(alarm + "ews_max_min=0\n")).empty());
+    for (const RdsGroup& group : take(engine, 2000)) CHECK(pty_of(group) == 31);
+}
+
 }  // namespace
 
 int main() {
@@ -218,5 +244,6 @@ int main() {
     an_alarm_takes_the_programme_type_and_sends_its_warnings_at_once();
     broken_settings_are_refused();
     a_restart_does_not_bring_a_warning_back();
+    a_warning_ends_by_itself_when_its_time_runs_out();
     return check_result();
 }
