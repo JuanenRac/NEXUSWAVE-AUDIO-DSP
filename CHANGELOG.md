@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- The UECP and "now playing" inputs (ports 5401 and 5402) take connections only from private, link-local or loopback addresses. Giving an allowed address stays optional: empty means any host of the local network.
 - README (eight languages): the UECP, now playing and timetable inputs, the free groups and the number of automated tests.
 - RDS: inputs that change what is on air, all off by default and switched by keys of the settings text: UECP over TCP (`uecp`, own implementation of a part of EBU SPB 490), "now playing" lines over TCP or from a file (`now_playing`, with optional RadioText Plus) and a timetable of programmes (`schedule`, `slot.*`). New `core/rds_live.hpp`, `rds_uecp.hpp`, `rds_now_playing.hpp` and `rds_sockets.hpp`; host program `rds_live` on Linux; `docs/LIVE.md`.
 - RDS: free format groups (`free_group`) and open data applications announced by group 3A (`oda`). Settings without the new keys send the same groups as before; an older engine refuses a text that has them. NEXUSWAVE-STUDIO does not edit them yet. Tried with host tests on a PC only.

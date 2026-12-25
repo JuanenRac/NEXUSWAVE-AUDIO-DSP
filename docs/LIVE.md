@@ -12,19 +12,19 @@ The code is `core/rds_live.hpp` (the layers), `core/rds_uecp.hpp`, `core/rds_now
 |---|---|---|
 | `uecp` | 0 | 1 takes UECP messages |
 | `uecp_port` | 5401 | TCP port |
-| `uecp_allow` | empty | the only IPv4 address that may connect; empty: any |
+| `uecp_allow` | empty | optional: the only IPv4 address that may connect; empty: any host of the local network |
 | `uecp_pi` | 0 | 1 lets UECP change the programme identification |
 | `uecp_site`, `uecp_encoder` | 0 | addresses of this encoder; 0 accepts every one (0 to 1023, 0 to 63) |
 | `uecp_psn` | 0 | programme service number used, besides 0 |
 | `now_playing` | 0 | 1 takes "now playing" lines |
 | `now_playing_port` | 5402 | TCP port |
-| `now_playing_allow` | empty | the only IPv4 address that may connect; empty: any |
+| `now_playing_allow` | empty | optional: the only IPv4 address that may connect; empty: any host of the local network |
 | `now_playing_format` | `{artist} - {title}` | the RadioText made from an item |
 | `now_playing_rtplus` | 0 | 1 tags the title and the artist (RadioText Plus) |
 | `now_playing_hold` | 600 | seconds an item stays; 0 keeps it until the next one |
 | `schedule` | 0 | 1 follows the timetable |
 
-The protocols have no password. Set the allowed address or keep the ports inside a trusted network. Each input takes one connection; a new one from an allowed address replaces the old one.
+The protocols have no password. A connection is taken only from an address of a local network: private (10/8, 172.16/12, 192.168/16), link-local (169.254/16) or loopback; a public address is refused, also when it is the one written in `*_allow`. Giving the allowed address is optional. Keep the ports inside a trusted network. Each input takes one connection; a new one from an allowed address replaces the old one.
 
 ## Now playing
 

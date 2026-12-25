@@ -291,7 +291,18 @@ void the_timetable() {
 
 }  // namespace
 
+void only_local_addresses_connect() {
+    const auto at = [](std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d) {
+        return rds_local_address((a << 24) | (b << 16) | (c << 8) | d);
+    };
+    CHECK(at(127, 0, 0, 1) && at(10, 1, 2, 3) && at(192, 168, 0, 180) && at(169, 254, 9, 9));
+    CHECK(at(172, 16, 0, 1) && at(172, 31, 255, 254));
+    CHECK(!at(172, 15, 0, 1) && !at(172, 32, 0, 1) && !at(192, 169, 0, 1) && !at(169, 253, 0, 1));
+    CHECK(!at(8, 8, 8, 8) && !at(100, 64, 0, 1) && !at(11, 0, 0, 1) && !at(0, 0, 0, 0));
+}
+
 int main() {
+    only_local_addresses_connect();
     the_frames_of_uecp();
     uecp_is_off_until_the_station_switches_it_on();
     uecp_changes_what_is_on_air();
