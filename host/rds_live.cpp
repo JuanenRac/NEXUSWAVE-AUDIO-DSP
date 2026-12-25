@@ -13,7 +13,6 @@
 #include <fstream>
 #include <mutex>
 #include <string>
-#include <thread>
 
 #include "rds_live.hpp"
 #include "rds_sockets.hpp"
@@ -100,11 +99,14 @@ int main(int argc, char** argv) {
             if (!item_path.empty() && read_file(item_path, text) && text != item && live.now_playing(text)) item = text;
         }
         live.tick(utc, static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(now - start).count()));
-        server.poll(live, guard, 0);
-        if (now < due) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(2));
-            continue;
-        }
+        // Waits in select() until the next group is due, or something arrives, instead of waking every few milliseconds. The
+        // files are looked at again every 200 ms, so it never waits longer than that.
+        const auto left = std::chrono::ceil<std::chrono::milliseconds>(due - now).count();
+        server.poll(live, guard, static_cast<int>(left < 0 ? 0 : left > 200 ? 200 : left));
+        const Clock::time_point after = Clock::now();
+        if (after < due) continue;
+        // A computer that slept or stalled does not send the groups it missed all at once.
+        if (after - due > std::chrono::seconds(1)) due = after;
         due += period;
         const std::optional<RdsGroup> group = scheduler.next(utc);
         if (group.has_value()) {
