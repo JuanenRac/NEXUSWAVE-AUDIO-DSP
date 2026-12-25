@@ -25,13 +25,13 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.4-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Où en est le projet :** version 0.0.4. Il existe un premier prototype de génération, MPX stéréo avec pilote et RDS de base, mesuré uniquement en simulation sur PC. Rien n'a été essayé sur du matériel réel.
+**Où en est le projet :** version 0.0.5. Il existe un premier prototype de génération, MPX stéréo avec pilote et RDS de base, mesuré uniquement en simulation sur PC. Rien n'a été essayé sur du matériel réel.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE est une plateforme modulaire de nœuds, de sous-systèmes et d'outils pour générer, traiter, distribuer, surveiller et contrôler la radiodiffusion FM analogique. Elle travaille en MPX bande de base ; elle ne génère ni n'amplifie de RF.
 
-Le traitement du signal partagé par les nœuds, séparé de l'intégration des produits. Il contient les moteurs MPX et RDS sous forme de bibliothèques, avec un modèle de référence et un analyseur en Python qui mesure le signal. Un premier prototype génère du MPX stéréo avec RDS de base, essayé uniquement en simulation. Il contient aussi le modèle de l'état de la chaîne audio qu'un nœud publie, avec son texte JSON, vérifié par rapport au contrat du serveur. Il contient un processeur audio de radiodiffusion logiciel (contrôle automatique de gain, compresseur à trois bandes, limiteur de crêtes à anticipation, indicateurs et profils nommés ; par défaut seul le limiteur agit), essayé uniquement avec des signaux inventés sur PC. Le moteur RDS accepte aussi une liste de noms de station, chacun envoyé un certain nombre de fois, et peut changer le RadioText sans basculer son drapeau A/B. Trois entrées peuvent changer ce qui passe à l'antenne, toutes désactivées tant que les réglages ne les activent pas : une partie d'UECP sur TCP, des lignes du titre en cours sur TCP ou depuis un fichier et une grille des programmes ; le moteur envoie aussi des groupes au format libre et annonce des applications de données ouvertes (docs/LIVE.md). Essayé uniquement avec des tests sur PC ; rien ici n'émet. Il a aussi les messages routiers (TMC) et les alertes d’urgence (EWS), tous deux désactivés d’origine et essayés avec aucun récepteur (docs/TMC_EWS.md).
+Le traitement du signal partagé par les nœuds, séparé de l'intégration des produits. Il contient les moteurs MPX et RDS sous forme de bibliothèques, avec un modèle de référence et un analyseur en Python qui mesure le signal. Un premier prototype génère du MPX stéréo avec RDS de base, essayé uniquement en simulation. Il contient aussi le modèle de l'état de la chaîne audio qu'un nœud publie, avec son texte JSON, vérifié par rapport au contrat du serveur. Il contient un processeur audio de radiodiffusion logiciel (contrôle automatique de gain, compresseur à trois bandes, limiteur de crêtes à anticipation, indicateurs et profils nommés ; par défaut seul le limiteur agit), essayé uniquement avec des signaux inventés sur PC. Le moteur RDS accepte aussi une liste de noms de station, chacun envoyé un certain nombre de fois, et peut changer le RadioText sans basculer son drapeau A/B. Trois entrées peuvent changer ce qui passe à l'antenne, toutes désactivées tant que les réglages ne les activent pas : une partie d'UECP sur TCP, des lignes du titre en cours sur TCP ou depuis un fichier et une grille des programmes ; le moteur envoie aussi des groupes au format libre et annonce des applications de données ouvertes (docs/LIVE.md). Essayé uniquement avec des tests sur PC ; rien ici n'émet. Il a aussi les messages routiers (TMC) et les alertes d’urgence (EWS), tous deux désactivés d’origine et essayés avec aucun récepteur (docs/TMC_EWS.md). Une alarme ou un test d'urgence se termine seul après une durée réglable (30 minutes d'usine, jusqu'à 1440 ; 0 ne fixe aucune limite), comptée en groupes émis ; vérifié uniquement par des tests sur PC, sans récepteur.
 
 ## Captures d'écran
 

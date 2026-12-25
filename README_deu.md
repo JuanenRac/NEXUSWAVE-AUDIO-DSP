@@ -25,13 +25,13 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.4-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Stand:** Version 0.0.4. Es gibt einen ersten Prototyp der Erzeugung, Stereo-MPX mit Pilotton und einfachem RDS, nur in der Simulation am PC gemessen. Nichts wurde auf echter Hardware erprobt.
+**Stand:** Version 0.0.5. Es gibt einen ersten Prototyp der Erzeugung, Stereo-MPX mit Pilotton und einfachem RDS, nur in der Simulation am PC gemessen. Nichts wurde auf echter Hardware erprobt.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE ist eine modulare Plattform aus Knoten, Teilsystemen und Werkzeugen, um analogen UKW-Rundfunk zu erzeugen, zu verarbeiten, zu verteilen, zu überwachen und zu steuern. Sie arbeitet mit MPX im Basisband; sie erzeugt und verstärkt kein HF-Signal.
 
-Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produktintegration. Sie enthält die MPX- und die RDS-Engine als Bibliotheken mit einem Python-Referenzmodell und einem Analysator, der das Signal misst. Ein erster Prototyp erzeugt Stereo-MPX mit einfachem RDS und ist nur in der Simulation erprobt. Außerdem enthält es das Modell des Zustands der Audiokette, den ein Knoten veröffentlicht, mit seinem JSON-Text, geprüft gegen den Vertrag des Servers. Es hat einen Rundfunk-Audioprozessor in Software (automatische Verstärkungsregelung, Dreiband-Kompressor, vorausschauender Spitzenbegrenzer, Anzeigen und benannte Profile; ab Werk ist nur der Begrenzer an), nur mit erfundenen Signalen am PC erprobt. Die RDS-Engine nimmt außerdem eine Liste von Sendernamen an, jeder mit seiner Anzahl an Wiederholungen, und kann den RadioText ändern, ohne das A/B-Kennzeichen umzuschalten. Drei Eingänge können ändern, was gesendet wird, alle aus, bis die Einstellungen sie einschalten: ein Teil von UECP über TCP, Zeilen zum laufenden Titel über TCP oder aus einer Datei und ein Programmzeitplan; außerdem sendet die Engine Gruppen im freien Format und kündigt offene Datenanwendungen an (docs/LIVE.md). Nur mit Tests am PC erprobt; nichts davon sendet. Außerdem gibt es Verkehrsmeldungen (TMC) und Notfallwarnungen (EWS), beide ab Werk ausgeschaltet und mit keinem Empfänger erprobt (docs/TMC_EWS.md).
+Die von den Knoten gemeinsam genutzte Signalverarbeitung, getrennt von der Produktintegration. Sie enthält die MPX- und die RDS-Engine als Bibliotheken mit einem Python-Referenzmodell und einem Analysator, der das Signal misst. Ein erster Prototyp erzeugt Stereo-MPX mit einfachem RDS und ist nur in der Simulation erprobt. Außerdem enthält es das Modell des Zustands der Audiokette, den ein Knoten veröffentlicht, mit seinem JSON-Text, geprüft gegen den Vertrag des Servers. Es hat einen Rundfunk-Audioprozessor in Software (automatische Verstärkungsregelung, Dreiband-Kompressor, vorausschauender Spitzenbegrenzer, Anzeigen und benannte Profile; ab Werk ist nur der Begrenzer an), nur mit erfundenen Signalen am PC erprobt. Die RDS-Engine nimmt außerdem eine Liste von Sendernamen an, jeder mit seiner Anzahl an Wiederholungen, und kann den RadioText ändern, ohne das A/B-Kennzeichen umzuschalten. Drei Eingänge können ändern, was gesendet wird, alle aus, bis die Einstellungen sie einschalten: ein Teil von UECP über TCP, Zeilen zum laufenden Titel über TCP oder aus einer Datei und ein Programmzeitplan; außerdem sendet die Engine Gruppen im freien Format und kündigt offene Datenanwendungen an (docs/LIVE.md). Nur mit Tests am PC erprobt; nichts davon sendet. Außerdem gibt es Verkehrsmeldungen (TMC) und Notfallwarnungen (EWS), beide ab Werk ausgeschaltet und mit keinem Empfänger erprobt (docs/TMC_EWS.md). Ein Notfallalarm oder Test endet von selbst nach einer einstellbaren Zeit (ab Werk 30 Minuten, höchstens 1440; 0 setzt keine Grenze), gezählt in gesendeten Gruppen; nur mit Tests am PC geprüft, ohne Empfänger.
 
 ## Bildschirmfotos
 

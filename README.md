@@ -25,13 +25,13 @@ GPL-3.0-or-later - see LICENSE
 
 <p align="center">
   <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-0284c7.svg" alt="License">
-  <img src="https://img.shields.io/badge/Version-0.0.4-1d4ed8.svg" alt="Version">
+  <img src="https://img.shields.io/badge/Version-0.0.5-1d4ed8.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-scaffolding-94a3b8.svg" alt="Maturity">
 </p>
 
 ---
 
-**Where it stands:** version 0.0.4. There is a first generation prototype, stereo MPX with pilot and basic RDS, measured only in simulation on a PC. Nothing has been tried on real hardware.
+**Where it stands:** version 0.0.5. There is a first generation prototype, stereo MPX with pilot and basic RDS, measured only in simulation on a PC. Nothing has been tried on real hardware.
 
 | | |
 |---|---|
@@ -41,7 +41,7 @@ GPL-3.0-or-later - see LICENSE
 
 NEXUSWAVE is a modular platform of nodes, subsystems and tools to generate, process, distribute, monitor and control analog FM broadcast. It works with MPX baseband; it does not generate or amplify RF.
 
-The signal processing shared by the nodes, separate from the integration of any product. It holds the MPX engine and the RDS engine as libraries, with a Python reference model and analyser that measures the signal. A first prototype generates stereo MPX with basic RDS, tried only in simulation. It also holds the model of the audio chain status that a node publishes, with its JSON text, checked against the server contract. It has a broadcast audio processor in software (automatic gain control, three-band compressor, look-ahead peak limiter, meters and named profiles; by default only the limiter is on), tried only with made-up signals on a PC. The RDS engine also takes a list of station names, each sent a number of times, and can change the RadioText without flipping its A/B flag. Three inputs can change what is on air, all off until the settings switch them on: a part of UECP over TCP, now playing lines over TCP or from a file, and a timetable of programmes; it also sends free format groups and announces open data applications (docs/LIVE.md). Tried with host tests on a PC only; nothing here transmits. It also has traffic messages (TMC) and emergency warnings (EWS), both off from the factory and not tried with any receiver (docs/TMC_EWS.md).
+The signal processing shared by the nodes, separate from the integration of any product. It holds the MPX engine and the RDS engine as libraries, with a Python reference model and analyser that measures the signal. A first prototype generates stereo MPX with basic RDS, tried only in simulation. It also holds the model of the audio chain status that a node publishes, with its JSON text, checked against the server contract. It has a broadcast audio processor in software (automatic gain control, three-band compressor, look-ahead peak limiter, meters and named profiles; by default only the limiter is on), tried only with made-up signals on a PC. The RDS engine also takes a list of station names, each sent a number of times, and can change the RadioText without flipping its A/B flag. Three inputs can change what is on air, all off until the settings switch them on: a part of UECP over TCP, now playing lines over TCP or from a file, and a timetable of programmes; it also sends free format groups and announces open data applications (docs/LIVE.md). Tried with host tests on a PC only; nothing here transmits. It also has traffic messages (TMC) and emergency warnings (EWS), both off from the factory and not tried with any receiver (docs/TMC_EWS.md). An emergency alarm or test ends by itself after a configurable time (30 minutes from the factory, up to 1440; 0 sets no limit), counted in groups on air; checked with host tests only, with no receiver.
 
 ## Screenshots
 
