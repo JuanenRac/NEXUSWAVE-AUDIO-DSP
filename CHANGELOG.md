@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.0.6] - Less processor time for the filters and safer inputs
+
 - Project manifest: maturity `functional`, shown by the README files and the banner. Tried with automated tests and simulation, not on real hardware.
 - Less processor time for the composite: the two audio low-pass filters, and the two stages of the composite clipper, work out their sums side by side. The output is the same, bit for bit (checked on a PC, with every stage on: about 13 % less per sample at 192 kHz, 9 % at 128 kHz and no change at 228 kHz; no change with the optional stages off; not measured on a board).
 - Shared project tool: `ctest` runs with `--no-tests=error`, and the changelog is no longer merged with `merge=union`.
