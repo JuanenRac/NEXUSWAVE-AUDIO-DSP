@@ -10,7 +10,7 @@
     "Python"
   ],
   "deployment_target": "Portable: PC tests now, embedded targets later",
-  "maturity": "scaffolding",
+  "maturity": "functional",
   "evidence": "simulator",
   "hardware_bound": false,
   "family": "Foundation",
