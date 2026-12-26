@@ -151,8 +151,9 @@ public:
             emphasised_left = left_emphasis_.process(finite(left));
             emphasised_right = right_emphasis_.process(finite(right));
         }
-        const float filtered_left = left_filter_.process(limit(emphasised_left));
-        const float filtered_right = right_filter_.process(limit(emphasised_right));
+        float filtered_left = limit(emphasised_left);
+        float filtered_right = limit(emphasised_right);
+        AudioLowPass::process_pair(left_filter_, right_filter_, filtered_left, filtered_right);
         const double phase = clock_.phase();
         const float gain = audio_gain();
         float audio = 0.0F;

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <vector>
 
+#include "fir.hpp"
 #include "kaiser.hpp"
 
 namespace nexuswave::dsp {
@@ -46,10 +47,7 @@ public:
 
     float process(float input) {
         const std::size_t size = taps_.size();
-        history_[next_] = input;
-        history_[next_ + size] = input;
-        next_ = next_ + 1 == size ? 0 : next_ + 1;
-        const float* oldest = history_.data() + next_;  // the last size samples in one piece
+        const float* oldest = push(input);
         double sum = 0.0;
         for (std::size_t j = 0; j < size; ++j) {
             sum += static_cast<double>(taps_[j]) * static_cast<double>(oldest[j]);
@@ -57,7 +55,27 @@ public:
         return static_cast<float>(sum);
     }
 
+    // One sample through each of two filters configured alike, in place. The same values as process() on each, sooner.
+    static void process_pair(AudioLowPass& left, AudioLowPass& right, float& left_value, float& right_value) {
+        const float* left_oldest = left.push(left_value);
+        const float* right_oldest = right.push(right_value);
+        double left_sum = 0.0;
+        double right_sum = 0.0;
+        add_products(left.taps_.data(), left_oldest, right.taps_.data(), right_oldest, left.taps_.size(), left_sum, right_sum);
+        left_value = static_cast<float>(left_sum);
+        right_value = static_cast<float>(right_sum);
+    }
+
 private:
+    // Takes a sample into the history; returns the last size samples in one piece, the newest last.
+    const float* push(float input) {
+        const std::size_t size = taps_.size();
+        history_[next_] = input;
+        history_[next_ + size] = input;
+        next_ = next_ + 1 == size ? 0 : next_ + 1;
+        return history_.data() + next_;
+    }
+
     std::vector<float> taps_;
     std::vector<float> history_;
     std::size_t next_ = 0;

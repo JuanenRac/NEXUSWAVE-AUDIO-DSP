@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "fir.hpp"
 #include "kaiser.hpp"
 
 namespace nexuswave::dsp {
@@ -51,12 +52,21 @@ public:
         if (value > ceiling_ || value < -ceiling_) {
             ++clipped_;
         }
-        float with = side;
-        for (Stage& stage : stages_) {
-            value = step(stage, value, with, with);
-        }
-        side_delayed = with;
-        return value;
+        static_assert(kStages == 2, "the two sums are worked out side by side");
+        Stage& first = stages_[0];
+        Stage& second = stages_[1];
+        const std::size_t size = taps_.size();
+        const Taken one = take(first, value, side);
+        // All of the second sum but its newest term is known before the first stage answers: the two go side by side.
+        const float* known = second.removed.data() + second.next + 1;
+        double first_sum = 0.0;
+        double second_sum = 0.0;
+        add_products(taps_.data(), one.oldest, taps_.data(), known, size - 1, first_sum, second_sum);
+        first_sum += static_cast<double>(taps_[size - 1]) * static_cast<double>(one.oldest[size - 1]);
+        const Taken two = take(second, one.audio + static_cast<float>(first_sum), one.side);
+        second_sum += static_cast<double>(taps_[size - 1]) * static_cast<double>(two.oldest[size - 1]);
+        side_delayed = two.side;
+        return two.audio + static_cast<float>(second_sum);
     }
 
 private:
@@ -67,7 +77,15 @@ private:
         std::size_t next = 0;
     };
 
-    float step(Stage& stage, float audio, float side, float& side_delayed) {
+    // What a stage gives back for the sample it has just taken: the delayed audio and side, and what the clipper took away
+    // of the last size samples in one piece, the newest last.
+    struct Taken {
+        const float* oldest;
+        float audio;
+        float side;
+    };
+
+    Taken take(Stage& stage, float audio, float side) {
         const std::size_t size = taps_.size();
         const std::size_t middle = (size - 1) / 2;
         const float held = audio > ceiling_ ? ceiling_ : audio < -ceiling_ ? -ceiling_ : audio;
@@ -77,13 +95,7 @@ private:
         stage.side[stage.next] = side;
         const std::size_t old = (stage.next + size - middle) % size;
         stage.next = stage.next + 1 == size ? 0 : stage.next + 1;
-        const float* oldest = stage.removed.data() + stage.next;  // the last size values in one piece
-        double sum = 0.0;
-        for (std::size_t j = 0; j < size; ++j) {
-            sum += static_cast<double>(taps_[j]) * static_cast<double>(oldest[j]);
-        }
-        side_delayed = stage.side[old];
-        return stage.audio[old] + static_cast<float>(sum);
+        return Taken{stage.removed.data() + stage.next, stage.audio[old], stage.side[old]};
     }
 
     // Low-pass at 53 kHz minus a band from 17 to 21 kHz (windowed sinc with a Kaiser window, 3 kHz transitions, 70 dB).
